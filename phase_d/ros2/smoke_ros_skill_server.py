@@ -97,8 +97,8 @@ def main() -> None:
         assert cli.cancel(sid) is True
         final = _poll_terminal(cli, sid)
         print(f"[B] status={final['status']} code={final['code']} retriable={final['retriable']}")
-        if final["status"] != "canceled" or final["code"] != "VLA_CANCELED" or final["retriable"]:
-            fails.append(f"[B] 应 canceled/VLA_CANCELED/False,实得 "
+        if final["status"] != "failed" or final["code"] != "VLA_CANCELED" or final["retriable"]:
+            fails.append(f"[B] 应 failed/VLA_CANCELED/False(与 in-process 对齐),实得 "
                          f"{final['status']}/{final['code']}/{final['retriable']}")
     finally:
         cli.shutdown(); srv.close()
@@ -129,6 +129,26 @@ def main() -> None:
             fails.append(f"[D] 单在飞应拒第二个 goal(busy),实得 {second}")
         cli.cancel(sid)
         _poll_terminal(cli, sid)          # 收敛到终态再拆,否则 server 端 publish_feedback 失效(拆除竞态)
+    finally:
+        cli.shutdown(); srv.close()
+
+    # [E] 在飞锁自释放:拿到句柄后【就此撒手,不再轮询】,靠 result_future 的 done-callback 收尸;
+    # 稍候第二个 goal 应能派发(不被 busy 永久卡死)—— 复审 high 缺陷的回归。
+    srv, cli = run_case("baseline", "e")
+    try:
+        cli.send_goal(GOAL)                            # 撒手:不 feedback/result/cancel
+        t0 = time.monotonic()
+        second = None
+        while time.monotonic() - t0 < 15.0:
+            second = cli.send_goal(GOAL)               # 第一个终态后 callback 释放锁 → 这个应成功
+            if "skill_goal_id" in second:
+                break
+            time.sleep(0.05)
+        print(f"[E] second_after_abandon={second}")
+        if not second or "skill_goal_id" not in second:
+            fails.append(f"[E] 撒手后在飞锁未自释放,第二个 goal 恒 busy:{second}")
+        else:
+            _poll_terminal(cli, second["skill_goal_id"])
     finally:
         cli.shutdown(); srv.close()
 

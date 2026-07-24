@@ -71,16 +71,20 @@ class RosSkillServer:
         gh_future = self._client.send_goal_async(
             msg, feedback_callback=lambda m, s=sid: self._on_fb(s, m))
         if not self._wait(gh_future, 15.0):
-            st["terminal"] = self._terminal("failed", "send_timeout", "VLA_RUNTIME_ERROR", False)
+            st["terminal"] = self._terminal(sid, "failed", "send_timeout", "VLA_RUNTIME_ERROR", False)
             return {"skill_goal_id": sid}
         gh = gh_future.result()
         if not gh.accepted:                         # 如契约版本不符被 REJECT
-            st["terminal"] = self._terminal("failed", "goal_rejected", "SKILL_REJECTED", False)
+            st["terminal"] = self._terminal(sid, "failed", "goal_rejected", "SKILL_REJECTED", False)
             return {"skill_goal_id": sid}
         st["gh"] = gh
         st["result_future"] = gh.get_result_async()
         with self._lock:
             self._active = sid
+        # 在飞锁必须由【任务自身完成】释放,不能依赖调用方"记得再轮询一次"——否则 watchdog/poll 失败
+        # 后取消就不再轮询 → _reap 永不触发 → _active 永久占用 → 后续 goal 恒 busy(复审:与 in-process
+        # SkillServer 的 add_done_callback 修复对齐)。_reap 幂等 + 在 _lock 内清 _active,executor 线程调安全。
+        st["result_future"].add_done_callback(lambda _f, s=sid: self._reap(s, self._h[s]))
         return {"skill_goal_id": sid}
 
     def feedback(self, sid: str) -> Optional[dict]:
@@ -138,24 +142,30 @@ class RosSkillServer:
             return
         wrapped = st["result_future"].result()
         r, status = wrapped.result, wrapped.status
-        # 用 action 终态 + Result.code 双证:cancel 走 CANCELED,其余按 Result 字段
+        # 用 action 终态 + Result.code 双证:cancel 走 CANCELED,其余按 Result 字段。
+        # cancel 的 status 与 in-process SkillServer 对齐为 "failed"(terminal_reason/code 带取消语义),
+        # 保证 register_vla_skill(server=) 契约下两个 server 的 result 字段等价(复审)。
         if status == GoalStatus.STATUS_CANCELED:
-            st["terminal"] = self._terminal("canceled", r.terminal_reason or "canceled",
+            st["terminal"] = self._terminal(sid, "failed", r.terminal_reason or "canceled",
                                             "VLA_CANCELED", False, r)
         else:
-            st["terminal"] = self._terminal(r.status, r.terminal_reason,
+            st["terminal"] = self._terminal(sid, r.status, r.terminal_reason,
                                             r.code or None, bool(r.retriable), r)
         with self._lock:
             if self._active == sid:
                 self._active = None
 
-    def _terminal(self, status, reason, code, retriable, r=None) -> dict:
-        return {"status": status, "terminal_reason": reason, "code": code,
-                "retriable": retriable,
+    def _terminal(self, sid, status, reason, code, retriable, r=None) -> dict:
+        # 键集与 in-process SkillServer._reap 一致(skill_goal_id/inference_calls/elapsed_s 补齐)。
+        # 注:inference_calls/elapsed_s 当前不过 wire(Result 消息未带),以 0 兜底 —— 如实,不假装。
+        return {"skill_goal_id": sid, "status": status, "terminal_reason": reason,
+                "code": code, "retriable": retriable,
                 "block_grasped": bool(getattr(r, "block_grasped", False)),
                 "steps": int(getattr(r, "steps", 0)),
                 "safety_interventions": int(getattr(r, "safety_interventions", 0)),
-                "stale_drops": int(getattr(r, "stale_drops", 0))}
+                "stale_drops": int(getattr(r, "stale_drops", 0)),
+                "inference_calls": int(getattr(r, "inference_calls", 0)),
+                "elapsed_s": float(getattr(r, "elapsed_s", 0.0))}
 
     @staticmethod
     def _wait(future, deadline_s: float) -> bool:

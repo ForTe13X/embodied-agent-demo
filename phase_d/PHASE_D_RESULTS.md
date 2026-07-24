@@ -10,12 +10,17 @@
 
 | 条件 | 终态 | skill 归属 | 尝试 | 归坞 | 命中预注册 |
 |---|---|---|---|---|---|
-| baseline | `completed_full` | succeeded(抓到,23 步) | 1 | 是 | ✓ |
+| baseline | `completed_full` | succeeded(抓到) | 1 | 是 | ✓ |
 | unsafe | `degraded_complete` | **aborted_unsafe** | 1 | 是 | ✓ |
 | unreachable | `degraded_complete` | **escalated** | 3 | 是 | ✓ |
 
 复现:`.venv\Scripts\python phase_d\run_composite_eval.py`(审计日志写 `phase_d/runs_composite/`)。
-回归:`pytest phase_d/test_composite.py -q`(4 项)。
+回归:`pytest phase_d/test_composite.py -q`(7 项)。
+
+> **注(与 90-run 的 `runs/` 不同):`runs_composite/*.jsonl` 非逐字节可复现。** VLA 推理走
+> `asyncio.to_thread`(offload,真实 policy 该如此),线程调度抖动使 baseline 的 `stale_drops`/步数
+> 随运行波动 —— 过期 chunk 被新鲜度契约**正确丢弃**、不影响终态与命中。故上表不锚定精确步数;
+> 终态四分类与 skill 归属才是判据。
 
 ## 逐条解读(恢复归属矩阵在起作用)
 

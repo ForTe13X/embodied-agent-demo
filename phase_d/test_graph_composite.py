@@ -113,3 +113,30 @@ def test_unsafe_skill_never_retries_even_though_retriable_path_exists(tmp_path):
     _, _, events = _run("unsafe")
     assert len(_tools(events, "execute_vla_skill")) == 1
     assert not [e for e in events if e["event_type"] == "retry"]
+
+
+# ---- D3 复审:低电量续跑不得污染后续 skill 的重试预算 ----
+
+def test_dock_resume_does_not_starve_later_skill_retry_budget(tmp_path):
+    """复审 medium:skill_retries 按绝对 queue_idx 记键,dock_resume 重编号队列后残留计数会撞键、
+    静默剥夺后续 skill 的重试预算。修复:resume 时清空 skill_retries。断言 skillB 仍得完整重试。"""
+    import asyncio as _a
+    from embodied_agent.graph import run_graph as _rg
+    from embodied_agent.runtime import RunConfig as _RC, build_runtime as _bld
+    from vla_skill_tool import make_sim_factory, register_vla_skill
+
+    mission = [{"kind": "navigate", "target": "a1"},
+               {"kind": "vla_skill", "instruction": "pick", "timeout_s": 5.0},   # skillA (idx1)
+               {"kind": "navigate", "target": "a2"},
+               {"kind": "vla_skill", "instruction": "pick", "timeout_s": 5.0},   # skillB (idx3)
+               {"kind": "navigate", "target": "dock"}]
+    rt = _bld(_RC(condition="d3_resume", seed=0, fault_specs=[], initial_battery_pct=24.0))
+    register_vla_skill(rt.registry, make_sim_factory("unreachable"))
+    _a.run(_rg(rt, mission_queue=list(mission)))
+    ev = rt.event_log.events
+    # 每个 unreachable skill 应得 1+2=3 次派发;两个 skill 共 6 次(修复前 skillB 因残留计数只得 1 次 → 共 4)
+    execs = [e for e in ev if e["event_type"] == "tool_call"
+             and e["payload"].get("tool") == "execute_vla_skill"]
+    assert len(execs) == 6, f"两个 skill 各应重试 2 次(共 6 次派发),实得 {len(execs)}"
+    assert any(e["event_type"] == "queue_resumed" for e in ev), "本用例应触发过 dock_resume 续跑"
+    assert rt.world.robot_node == "dock"

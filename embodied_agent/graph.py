@@ -74,8 +74,11 @@ def build_graph(rt: Runtime):
         if state.get("resume_queue"):
             queue = state["resume_queue"]
             log.emit("planner", "queue_resumed", steps=queue)
+            # 续跑队列是 queue[i:] 的重新编号(0 基),而 skill_retries 按【绝对 queue_idx】记键 ——
+            # 不清空会让残留计数与重编号后的步撞键、静默剥夺后续 skill 的重试预算(复审实测)。
+            # 充电续跑是自然的重置点:给续跑段全新的重试预算,语义合理。
             return {"queue": queue, "queue_idx": 0, "resume_queue": None,
-                    "route": "exec"}
+                    "skill_retries": {}, "route": "exec"}
         # D2:允许显式给一条复合任务队列(nav + vla_skill 混编),否则按 intent 生成巡检队列。
         queue = state.get("mission_queue") or build_queue(intent)
         log.emit("planner", "plan_built", mission=intent.mission, steps=queue)
