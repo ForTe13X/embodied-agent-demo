@@ -55,7 +55,7 @@ quadrantChart
 | Phase A(本仓库) | mock 底座上全闭环 + 90 条预注册评测 | ✅ 已完成——先证明编排层本身站得住 |
 | Phase B | 换 rclpy adapter 接真实 ROS 2 / Nav2(容器 + loopback_sim),故障用 keepout 注入 | ✅ 已完成,实测见 [phase_b/FINDINGS.md](../phase_b/FINDINGS.md) |
 | Phase C | 预注册故障注入评测从 mock 搬到真实 Nav2(可移植条件),mock⇄real 对比 | ✅ 已完成,见 [phase_c/PHASE_C_RESULTS.md](../phase_c/PHASE_C_RESULTS.md) |
-| Phase D(纯仿真) | `execute_vla_skill` + 异步 action-chunk runtime + **独立 Safety Shield** + mock VLA policy;把"安全监管一个 learned policy"接进现有 registry + 共享事件日志;端到端复合任务(导航→VLA 抓取→校验→归坞)+ Skill Supervisor 恢复归属 | ✅ 已完成,见 [phase_d/README.md](../phase_d/README.md) 与 [phase_d/PHASE_D_RESULTS.md](../phase_d/PHASE_D_RESULTS.md)(49 项测试全过)。**D1/D2 已闭合集成契约**:异步 goal-handle(在飞可取消)、独立后置校验、composite 并入正式 LangGraph graph、版本化 Policy Contract、ROS 2 `ExecuteVLASkill` Action(容器内实测)。诚实边界:mock policy + 运动学 sim,非真 VLA/非物理;shield 令牌是类型级约定非进程隔离;skill 期间不推进虚拟世界时钟 |
+| Phase D(纯仿真) | `execute_vla_skill` + 异步 action-chunk runtime + **独立 Safety Shield** + mock VLA policy;把"安全监管一个 learned policy"接进现有 registry + 共享事件日志;端到端复合任务(导航→VLA 抓取→校验→归坞)+ Skill Supervisor 恢复归属 | ✅ 已完成,见 [phase_d/README.md](../phase_d/README.md) 与 [phase_d/PHASE_D_RESULTS.md](../phase_d/PHASE_D_RESULTS.md)(54 项测试全过)。**D1/D2/D3 已闭合集成契约**:异步 goal-handle(在飞可取消)、独立后置校验、composite 并入正式 LangGraph graph、版本化 Policy Contract、ROS 2 `ExecuteVLASkill` Action + `RosSkillServer`(registry 经 ROS 2 驱动远端 skill,容器实测)、图内 skill 重试、独立**稳握**校验(可否决自报假成功)。诚实边界:mock policy + 运动学 sim,非真 VLA/非物理;shield 令牌是类型级约定非进程隔离;skill 期间不推进虚拟世界时钟 |
 | Phase E+(需硬件) | 真臂 + 遥操作数据 + SmolVLA/ACT 微调 + 真实闭环 eval + intervention 数据飞轮;真实 VLM 感知进控制闭环;跨 run 记忆作为显式实验条件 | 需要真机械臂 / GPU / 相机,不在当前范围;如实标注为未来 |
 
 ## 6. 已知限制

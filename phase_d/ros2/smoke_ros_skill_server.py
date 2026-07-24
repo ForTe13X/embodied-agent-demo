@@ -26,6 +26,7 @@ import rclpy
 from rclpy.executors import MultiThreadedExecutor
 
 from ros_skill_server import RosSkillServer
+from skill_server import SkillServerProtocol
 from vla_skill_action_server import VLASkillActionServer
 
 GOAL = SimpleNamespace(instruction="pick up the red block", skill_id="tabletop_pick", timeout_s=8.0)
@@ -64,9 +65,11 @@ def main() -> None:
         client = RosSkillServer(node_name=f"cli_{tag}")
         return srv, client
 
-    # [A] baseline
+    # [A] baseline —— 顺带断言 RosSkillServer 满足 SkillServerProtocol(与 in-process 同接口)
     srv, cli = run_case("baseline", "a")
     try:
+        if not isinstance(cli, SkillServerProtocol):
+            fails.append("[A] RosSkillServer 不满足 SkillServerProtocol 接口契约")
         r = cli.send_goal(GOAL)
         assert "skill_goal_id" in r, r
         sid = r["skill_goal_id"]
