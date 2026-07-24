@@ -17,9 +17,20 @@ skill 终态。这意味着:
 from __future__ import annotations
 
 import asyncio
-from typing import Callable, Optional
+from typing import Callable, Optional, Protocol, runtime_checkable
 
 from vla_skill_runtime import SkillGoal, VLASkillRuntime
+
+
+@runtime_checkable
+class SkillServerProtocol(Protocol):
+    """skill goal-handle 服务端的接口契约。in-process SkillServer 与容器内 RosSkillServer 都须满足它
+    —— `register_vla_skill(server=...)` 就是靠这层契约让 registry 的底层传输可换(同进程 ⇄ ROS 2)。
+    把"同接口"从注释升为可断言的契约(复审建议)。注:runtime_checkable 只校验方法【存在】,不校验签名。"""
+    def send_goal(self, goal) -> dict: ...
+    def feedback(self, sid: str) -> Optional[dict]: ...
+    def cancel(self, sid: str) -> bool: ...
+    def result(self, sid: str) -> Optional[dict]: ...
 
 
 # 终态原因 → (错误码, 是否可重试)。must_stop 是安全事件,永不重试(RECOVERY_OWNERSHIP §1.4)。

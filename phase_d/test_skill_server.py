@@ -209,3 +209,18 @@ def test_register_vla_skill_accepts_explicit_server():
         assert pc.ok and pc.data["block_grasped"] is True
 
     asyncio.run(go())
+
+
+def test_skillserver_satisfies_protocol():
+    """in-process SkillServer 满足 SkillServerProtocol 接口契约(RosSkillServer 的同款断言在容器 smoke)。
+    把 register_vla_skill(server=) 依赖的'同接口'从注释升为断言(复审建议)。"""
+    from skill_server import SkillServer, SkillServerProtocol
+
+    def _factory():
+        from vla_skill_runtime import VLASkillRuntime
+        from mock_vla_policy import MockVLAPolicy, PolicyConfig
+        from safety_shield import SafetyShield
+        from tabletop_sim import TabletopSim
+        return VLASkillRuntime(MockVLAPolicy(PolicyConfig(), seed=0), SafetyShield(), TabletopSim())
+
+    assert isinstance(SkillServer(_factory), SkillServerProtocol)
