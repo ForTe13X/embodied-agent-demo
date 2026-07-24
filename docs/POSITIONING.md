@@ -57,7 +57,7 @@ learned skill(如 VLA)  图像 + 指令 + 本体状态 → 连续动作序列(ac
 |---|---|---|
 | **Semantic Gap** | 人类目标 ↔ 机器人 API | Intent 解析 + skill 队列(`navigate_to` / `perceive`;`execute_vla_skill` 已并入正式 LangGraph graph(D2)) |
 | **Reliability Gap** | 概率性模型输出 ↔ 可执行系统 | Tool Registry:schema / 白名单 / 幂等重试 / 熔断 / 审批 token / 电量闸 |
-| **Iteration Gap** | 失败一次 ↔ 系统变好 | append-only 事件日志(每决策一条,可回放、可证伪)→ 失败数据飞轮的地基 |
+| **Iteration Gap** | 失败一次 ↔ 系统变好 | append-only 事件日志(每决策一条,可回放、可证伪)→ 失败数据飞轮的地基;[`mine_failures.py`](../mine_failures.py) 已把日志挖成【结构化、带处置标注的失败案例集】(挖掘不训练,见 §6) |
 
 一句话:**模型给 proposal,runtime 决定能不能执行。** 这就是岗位价值,也是本项目已经在做的事。
 
@@ -115,6 +115,17 @@ learned skill(如 VLA)  图像 + 指令 + 本体状态 → 连续动作序列(ac
                               ↓
                   Observer / PostCheck / Replay → Failure Data Flywheel
 ```
+
+> **飞轮的地基已落地(D4,不需硬件)**:[`mine_failures.py`](../mine_failures.py) 把 `runs/`、
+> `runs_composite/` 与 `phase_c/runs_real/`(真实 Nav2 / loopback)的事件日志挖成【结构化、带处置
+> 标注的失败案例集】(`flywheel/`)——门禁/围栏/shield/独立后置校验/恢复链凡有拦截或消化即按处置
+> 归档(prevented/caught/recovered/degraded/unsafe);故障处置读其自身恢复 `stage`、与 run 终态**解耦**
+> (一次搁浅只记 1 条 unsafe 终态,途中已消化的故障仍记 recovered,不虚高)。**本批口径诚实标注**:
+> 独立后置校验 `caught` 已由 `false_grasp` 复合场景产出真实样本(独立稳握判据否决自报假成功);
+> 运行期访问围栏 `prevented` 本批仍为 0(现有日志无穿越受限区场景),分类器已就绪、待相应日志接入即
+> 产样本。SUMMARY 里"哪些机制本批 0 命中"由挖掘器**数据驱动**生成、随语料自适应,不硬编码计数。
+> **诚实边界**:这是**日志挖掘,不训练**;真正的闭环(回灌微调 learned policy)需真实 policy/数据/
+> 硬件,仍属 Phase E+。即"飞轮的原料生产线已通,回灌那一环待硬件"。
 
 真正的主张不是"我训了个 VLA",而是:**我把经典机器人栈和 learned policy 接到同一个可控
 runtime 中,明确了各层恢复职责,并让 learned skill 能被安全取消、异步执行、事后验证、失败再训练。**

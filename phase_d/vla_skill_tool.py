@@ -129,10 +129,11 @@ def register_vla_skill(registry: ToolRegistry, sim_factory: Callable[[], tuple] 
         """【独立后置校验】回读世界末态判定,**不采信 skill 自报的 success**。
         末态回读(block_grasped)随终态 result 一起来 —— 传输无关,in-process 与 ROS 同源;
         与 skill 自报的 status 分开来源比对,agrees_with_skill 背离即审计信号。
-        **诚实边界(复审)**:传输层已做对(回读与 status 分开采集、传输无关);但当前 kinematic sim 里
-        runtime 的 success 本身就由同一 `sim.block.grasped` 派生(vla_skill_runtime 抓住即置 success),
-        故此 sim 结构下 reported 与 grasped 恒一致、背离分支不可复现。要让独立性名副其实,需让 block_grasped
-        来自与 success 不同的判据(接触/位姿几何),属更高保真 sim / 真机的事。"""
+        **独立性已名副其实(S6)**:block_grasped 来自 `TabletopSim.verify_grasp()` 的**稳握**判据
+        (secure_close=0.85 + 末端在抓取距内),与 runtime 置 success 的 grasp_close=0.7 **不同源**;
+        故"抓到但没稳握"(`false_grasp`:target_gripper=0.75)会 reported=True 而 grasped=False,
+        背离分支【可复现】且被 `test_graph_composite` 钉死。仍存的边界:kinematic sim 无接触力 / 滑移
+        物理,verify_grasp 是几何近似,非真机的力 / 触觉稳握判定。"""
         r = server.result(p.skill_goal_id)
         if r is None:
             if server.feedback(p.skill_goal_id) is None:
