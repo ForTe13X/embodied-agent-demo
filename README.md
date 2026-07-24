@@ -63,9 +63,13 @@ $env:PYTHONUTF8 = 1
 .\.venv\Scripts\python run_demo.py --scenario restricted --interactive
 .\.venv\Scripts\python run_demo.py --nl "去A区巡检a1和a3" --llm
 .\.venv\Scripts\python run_eval.py
+.\.venv\Scripts\python mine_failures.py
 .\.venv\Scripts\python viewer\serve.py
 .\.venv\Scripts\python -m embodied_agent.replay runs\nav_blocked\seed_0.jsonl
 ```
+
+`mine_failures.py`(D4 失败数据飞轮地基)把事件日志挖成【结构化、带处置标注的失败案例集】
+(`flywheel/`)——确定性安全层每次拦下/消化的出错都归类归档;**只挖掘、不训练**(回灌微调需硬件,Phase E+)。
 
 viewer 默认运行在 `http://127.0.0.1:8777`。
 
