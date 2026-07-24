@@ -67,10 +67,16 @@ def _summary_md(cases, s) -> str:
     L += ["", "## 诚实解读", "",
           f"- **确定性安全层在造成伤害前{verb} {guard_n} 条**(本批命中:{guard_bits})——"
           "这些是飞轮里「模型/planner 出错、确定性层兜住」的高价值样本。"]
-    if caught_n == 0:
-        L.append("  - 注:本批日志(runs/ + runs_composite/ + runs_real)不含 `false_grasp` 复合场景,"
-                 "故独立后置校验 `caught=0`、运行期访问围栏亦 0 命中;两者的分类器已在 `test_flywheel` "
-                 "钉死,待相应场景日志接入即产样本(能力已就绪,本批无输入)。")
+    # 数据驱动地说明本批哪些【伤害前拦截】机制 0 命中(能力就绪但无对应场景日志),
+    # 自适应语料:命中即从注里消失,避免硬编码计数漂移。
+    zero_guards = []
+    if not any(c.category == "geofence_stop" for c in cases):
+        zero_guards.append("运行期访问围栏(现有日志无穿越受限区场景)")
+    if not any(c.category == "postcheck_disagreement" for c in cases):
+        zero_guards.append("独立后置校验(现有日志无 `false_grasp` 复合场景)")
+    if zero_guards:
+        L.append("  - 注:" + "、".join(zero_guards) + " 本批 0 命中;其分类器已在 `test_flywheel` "
+                 "钉死,待相应场景日志接入即产样本(能力就绪、本批无输入)。")
     L += [
         f"- **{disp.get('recovered', 0)} 条故障被预注册恢复链消化**(重试 / 绕行 / 替换目标 / 回坞续跑,"
         f"读 `fault_classified.stage`,与 run 终态解耦);另有 **{disp.get('degraded', 0)} 条安全降级**"

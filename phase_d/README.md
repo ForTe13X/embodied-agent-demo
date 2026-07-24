@@ -24,7 +24,7 @@ VLA 是挂在编排层下面的**一类 learned skill**,不是整个系统。它
 ## 跑
 
 ```powershell
-.\.venv\Scripts\python -m pytest phase_d -q      # 49 项:安全核心 + 契约 + 异步 skill server + 复合任务 + graph 集成
+.\.venv\Scripts\python -m pytest phase_d -q      # 54 项:安全核心 + 契约 + 异步 skill server + 复合任务 + graph 集成 + ROS 客户端 + 独立稳握校验
 .\.venv\Scripts\python phase_d\demo.py            # 6 场景汇总(含对抗)
 ```
 
@@ -87,7 +87,7 @@ VLA 是挂在编排层下面的**一类 learned skill**,不是整个系统。它
 ```powershell
 .\.venv\Scripts\python phase_d\composite_mission.py baseline     # 单条件跑
 .\.venv\Scripts\python phase_d\run_composite_eval.py             # 3 条件预注册评测 + 审计日志
-.\.venv\Scripts\python -m pytest phase_d -q                       # 全部 49 项
+.\.venv\Scripts\python -m pytest phase_d -q                       # 全部 54 项
 ```
 
 完整结果与逐条解读:[PHASE_D_RESULTS.md](PHASE_D_RESULTS.md)。

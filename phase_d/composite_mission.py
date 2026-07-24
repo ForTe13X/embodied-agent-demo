@@ -105,7 +105,8 @@ async def run_composite(condition: str, scenario: str, log_path: Path | None = N
 
     outcome = _classify(manipulation_ok, at_dock)
     return _finish(rt, outcome, {"nav_to_workstation": nav1, "skill": skill,
-                                 "at_dock": at_dock, "return": navd})
+                                 "at_dock": at_dock, "return": navd,
+                                 "postcheck": evidence})
 
 
 def _finish(rt: Runtime, outcome: str, detail: dict) -> dict:
