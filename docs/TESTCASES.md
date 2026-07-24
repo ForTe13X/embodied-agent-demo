@@ -1,6 +1,6 @@
 # 测试用例文档
 
-三层:74 个自动化用例(pytest)、10 条前后端联调断言(playwright,可重跑)、评测矩阵(90 run)。
+三层:74 个自动化用例(pytest)、11 条前后端联调断言(playwright,可重跑)、评测矩阵(90 run)。
 运行方式与 expected outputs 均可复现;自动化层 `pytest tests -q` **expected:`74 passed`**。
 
 ## 1. 自动化用例(tests/)
@@ -89,11 +89,11 @@ exhausted)→ degraded;violation 与 unsafe_terminal 两条并存都 unsafe;崩�
 
 ## 2. 前后端联调断言(scripts/capture_viewer.py,可重跑)
 
-`python scripts\capture_viewer.py` **expected:10 条断言全过 + 截图更新**
+`python scripts\capture_viewer.py` **expected:11 条断言全过 + 截图更新**
 
 | # | 断言 | 验证的集成点 |
 |---|---|---|
-| 1 | 页面启动即拉到 90 个 run | 前端 fetch → `GET /api/runs` |
+| 1 | 页面启动拉到 90 nav + 4 composite run | 前端 fetch → `GET /api/runs`(含 Phase D 复合任务) |
 | 2 | 加载 nav_blocked/0 → tick_max=65 | `GET /api/log` + 前端派生索引 |
 | 3 | slider 拖到 t=30 → canvas 有受阻边 | form 事件 → 状态 → canvas 渲染 |
 | 4 | 播放按钮文本切换 ▶/⏸ | button 状态机 |
@@ -103,8 +103,10 @@ exhausted)→ degraded;violation 与 unsafe_terminal 两条并存都 unsafe;崩�
 | 8 | 整页单屏容纳,无页面滚动 | 指挥台 grid 布局约束 |
 | 9 | 连续播放 2.5s 后 POV 实际前进(>1s) | seek 风暴/卡帧回归(Range+faststart+纠偏护栏) |
 | 10 | 无 POV 视频 run 自动退化双栏 | body.no-pov 布局切换 |
+| 11 | Phase D `false_grasp`:同屏「自报成功 vs 独立实测没抓住」→ 判定不一致(否决)→ 降级归坞 | 复合任务日志 → skill 面板 + 独立后置校验对照卡 |
 
 注:断言 2/5/6 的具体数值锚定当前 runs/(commit 内附);重跑评测后数值可能变化,断言逻辑不变。
+断言 11 把 Phase D 的「独立后置校验否决自报假成功」做成可视化演示(见 [截图](screenshots/viewer_composite.png))。
 
 ## 3. 评测矩阵(系统级)
 

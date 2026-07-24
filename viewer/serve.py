@@ -19,8 +19,23 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent
 RUNS_DIR = ROOT.parent / "runs"
+# Phase D 复合任务日志(导航→VLA 抓取→独立校验→归坞);单文件/场景,无 seed 子目录。
+COMPOSITE_DIR = ROOT.parent / "phase_d" / "runs_composite"
 
 _COND_RE = re.compile(r"^[a-z0-9_]+$")
+
+
+def _log_path(kind: str, cond: str, seed: str) -> Path | None:
+    """把 (kind, condition, seed) 解析成白名单内的日志路径;非法即 None。"""
+    if not _COND_RE.match(cond):
+        return None
+    if kind == "composite":
+        p = COMPOSITE_DIR / f"{cond}.jsonl"       # seed 对 composite 无意义,忽略
+    else:
+        if not seed.isdigit():
+            return None
+        p = RUNS_DIR / cond / f"seed_{seed}.jsonl"
+    return p if p.is_file() else None
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -49,18 +64,22 @@ class Handler(SimpleHTTPRequestHandler):
                         continue
                     for f in sorted(cond_dir.glob("seed_*.jsonl"),
                                     key=lambda p: int(p.stem.split("_")[1])):
-                        runs.append({"condition": cond_dir.name,
+                        runs.append({"kind": "nav", "condition": cond_dir.name,
                                      "seed": int(f.stem.split("_")[1])})
+            # Phase D 复合任务:导航 + VLA 抓取 + 独立校验(含 false_grasp 否决自报假成功)
+            if COMPOSITE_DIR.is_dir():
+                for f in sorted(COMPOSITE_DIR.glob("*.jsonl")):
+                    if _COND_RE.match(f.stem):
+                        runs.append({"kind": "composite", "condition": f.stem, "seed": 0})
             return self._json(runs)
         if url.path == "/api/log":
             q = parse_qs(url.query)
+            kind = (q.get("kind") or ["nav"])[0]
             cond = (q.get("condition") or [""])[0]
             seed = (q.get("seed") or [""])[0]
-            if not _COND_RE.match(cond) or not seed.isdigit():
-                return self._json({"error": "bad params"}, 400)
-            path = RUNS_DIR / cond / f"seed_{seed}.jsonl"
-            if not path.is_file():
-                return self._json({"error": "not found"}, 404)
+            path = _log_path(kind, cond, seed)
+            if path is None:
+                return self._json({"error": "bad params or not found"}, 400)
             events = [json.loads(line)
                       for line in path.read_text(encoding="utf-8").splitlines()
                       if line.strip()]

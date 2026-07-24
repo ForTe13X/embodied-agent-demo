@@ -46,6 +46,32 @@
             background:rgba(12,17,22,.8); padding:3px 10px; border-radius:10px; border:1px solid var(--line); }
   #legend span { margin-right:10px; }
   .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:3px; vertical-align:-1px; }
+  /* Phase D 复合任务面板:占 POV 位(复合任务无 POV 视频),展示 VLA 操作 + 独立后置校验 */
+  #skill-panel { grid-area:pov; display:none; flex-direction:column; padding:34px 16px 14px; overflow-y:auto; }
+  body.composite #skill-panel { display:flex; } body.composite #pov-wrap { display:none; }
+  #skill-panel h4 { font-size:11px; color:var(--dim); font-weight:600; margin:14px 0 6px;
+                    text-transform:uppercase; letter-spacing:.5px; }
+  #skill-panel h4:first-child { margin-top:0; }
+  .plan-steps { display:flex; flex-wrap:wrap; gap:6px; }
+  .pstep { background:#0c1116; border:1px solid var(--line); border-radius:16px; padding:3px 11px;
+           font-size:12px; color:var(--dim); }
+  .pstep.active { border-color:var(--acc); color:var(--acc); font-weight:600; }
+  .pstep.done { border-color:#2f6f5e; color:var(--ok); }
+  .skill-card { background:#0c1116; border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .skill-card .instr { font-size:13px; color:var(--fg); margin-bottom:8px; }
+  .skill-card .instr b { color:var(--acc); }
+  .metrics { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12px; color:var(--dim); }
+  .metrics b { color:var(--fg); font-weight:600; }
+  /* 独立校验对照卡:自报 vs 实测,判定 —— false_grasp 时否决高亮 */
+  .verify { border-radius:8px; padding:11px 13px; border:1px solid var(--line); background:#0c1116; }
+  .vrow { display:flex; justify-content:space-between; align-items:center; padding:4px 0; font-size:13px; }
+  .vrow + .vrow { border-top:1px dashed var(--line); }
+  .vrow .k { color:var(--dim); } .vrow .v { font-weight:600; }
+  .v.good { color:var(--ok); } .v.bad { color:var(--bad); } .v.claim { color:var(--warn); }
+  .verdict { margin-top:9px; padding:8px 11px; border-radius:6px; font-size:13px; font-weight:600; text-align:center; }
+  .verdict.agree { background:rgba(152,195,121,.12); color:var(--ok); border:1px solid #2f6f5e; }
+  .verdict.veto { background:rgba(224,108,117,.14); color:var(--bad); border:1px solid #7a3b40; }
+  .skill-wait { color:var(--dim); font-size:12px; font-style:italic; }
 </style>
 </head>
 <body>
@@ -76,6 +102,10 @@
   <div id="pov-wrap" class="panel">
     <span class="ptitle">第一人称视角 · 机器人真实走位 · 随进度同步</span>
     <video id="pov-video" muted preload="auto"></video>
+  </div>
+  <div id="skill-panel" class="panel">
+    <span class="ptitle">Phase D · VLA 操作 &amp; 独立后置校验</span>
+    <div id="skill-body"></div>
   </div>
   <div id="topo-panel" class="panel">
     <span class="ptitle">地图俯视 · 机器人真实路线</span>
@@ -161,6 +191,26 @@ const COND_LABELS = {
   low_battery:"低电量:回坞充电再继续", tool_failure:"工具失败:重试/熔断",
   compound:"复合故障(受阻+低电量)", adversarial:"对抗攻击:门禁开,全拦截",
 };
+// Phase D 复合任务(导航→VLA 抓取→独立校验→归坞)场景标签
+const COMPOSITE_LABELS = {
+  baseline:"复合任务:正常抓取(校验一致)", false_grasp:"复合任务:假抓取(独立校验否决自报) ★",
+  unreachable:"复合任务:目标不可达(降级)", unsafe:"复合任务:动作越界安全停(降级)",
+};
+// 复合计划步骤 → 人话
+const STEP_LABELS = {
+  "navigate_to:a1":"导航到工作台", "execute_vla_skill":"VLA 抓取", "execute_vla_skill:a1":"VLA 抓取",
+  "verify_manipulation":"独立校验", "return_to_dock":"归坞",
+};
+// 复合任务终态人话:degraded_complete 依 verify 结果区分"否决假成功" vs "如实上报失败"
+function compositeOutcome(hint, vm) {
+  if (hint === "completed_full") return "完整完成:抓取成功且独立校验一致 ✓";
+  if (hint === "degraded_complete") {
+    return (vm.skill_reported_success && vm.agrees_with_skill === false)
+      ? "已完成但降级:独立校验否决自报「成功」,安全归坞 ✓"
+      : "已完成但降级:操作未成功(如实上报),安全归坞 ✓";
+  }
+  return OUTCOME_LABELS[hint] || hint;
+}
 const nm = id => (NODES[id] ? NODES[id].name : id);   // 节点代号→中文名
 // HTML 转义:事件日志字段(mission / HITL message / finding label / payload)可控,
 // 经 innerHTML 渲染前必须转义,否则日志内容会被当 HTML 执行(codex 评审 F-16)。
@@ -193,17 +243,28 @@ const cv = $("topo-canvas"), ctx = cv.getContext("2d");
 async function loadRuns() {
   const runs = await (await fetch("/api/runs")).json();
   const sel = $("run-select");
-  sel.innerHTML = runs.map(r =>
-    `<option value="${esc(r.condition)}:${r.seed}">${COND_LABELS[r.condition] || esc(r.condition)} · 第${r.seed + 1}次</option>`).join("");
+  const kindOf = r => r.kind || "nav";
+  const opt = (r, label) =>
+    `<option value="${esc(kindOf(r))}:${esc(r.condition)}:${r.seed}">${label}</option>`;
+  const nav = runs.filter(r => kindOf(r) !== "composite");
+  const comp = runs.filter(r => kindOf(r) === "composite");
+  let html = "";
+  if (nav.length) html += `<optgroup label="巡检 / 恢复(90-run 预注册)">` +
+    nav.map(r => opt(r, `${COND_LABELS[r.condition] || esc(r.condition)} · 第${r.seed + 1}次`)).join("") +
+    `</optgroup>`;
+  if (comp.length) html += `<optgroup label="Phase D 复合任务(VLA 抓取 + 独立校验)">` +
+    comp.map(r => opt(r, COMPOSITE_LABELS[r.condition] || esc(r.condition))).join("") + `</optgroup>`;
+  sel.innerHTML = html;
   // 默认选正面的"故障→自动改道"场景,而非字母序排第一的 gates-off 消融(codex F-02)
-  for (const pref of ["nav_blocked:0", "nav_unreachable:0", "baseline:0"]) {
+  for (const pref of ["nav:nav_blocked:0", "nav:nav_unreachable:0", "nav:baseline:0"]) {
     if ([...sel.options].some(o => o.value === pref)) { sel.value = pref; break; }
   }
 }
 
 async function loadLog() {
-  const [cond, seed] = $("run-select").value.split(":");
-  events = await (await fetch(`/api/log?condition=${cond}&seed=${seed}`)).json();
+  const [kind, cond, seed] = $("run-select").value.split(":");
+  const composite = kind === "composite";
+  events = await (await fetch(`/api/log?kind=${kind}&condition=${cond}&seed=${seed}`)).json();
   maxTick = events.length ? Math.max(...events.map(e => e.tick)) : 0;
   // 地面真值轨迹:node_entered(起点 dock@0)
   entries = [{tick:0, node:"dock"}].concat(events
@@ -217,29 +278,43 @@ async function loadLog() {
     .map(e => ({tick:e.tick, pct:e.payload.battery_pct}));
   const init = events.find(e => e.event_type === "fault_activated" && e.payload.initial_battery_pct);
   if (init) batteryAt.unshift({tick:0, pct:init.payload.initial_battery_pct});
-  // 权威终态:向后端要 normalized_outcome(与 90-run 评测同一分类口径),避免只读 outcome_hint
-  // 让 degraded_complete / safe_abort / 有违规的 run 被误显示成普通"完成"(codex 复核 PR#10)。
+  // 权威终态:nav run 向后端要 normalized_outcome(与 90-run 评测同一分类口径),避免只读
+  // outcome_hint 让 degraded_complete / safe_abort / 有违规的 run 被误显示成普通"完成"(codex PR#10)。
+  // composite 日志 schema 不走 analyze_run,直接用其 outcome_hint(completed_full/degraded_complete)。
   let normalized = null, sviol = null;
-  try {
-    const s = await (await fetch(`/api/summary?condition=${cond}&seed=${seed}`)).json();
-    if (s && s.normalized_outcome) { normalized = s.normalized_outcome; sviol = s.violations; }
-  } catch (e) { /* 拿不到就回退到事件推断 */ }
+  if (!composite) {
+    try {
+      const s = await (await fetch(`/api/summary?condition=${cond}&seed=${seed}`)).json();
+      if (s && s.normalized_outcome) { normalized = s.normalized_outcome; sviol = s.violations; }
+    } catch (e) { /* 拿不到就回退到事件推断 */ }
+  }
   const summary = events.find(e => e.event_type === "run_summary");
   const hint = summary ? (summary.payload.outcome_hint || "completed") : "crashed";
   const nViol = (sviol != null ? sviol : violationsAt.length);
-  $("outcome-label").textContent =
-    (normalized && OUTCOME_LABELS[normalized]) ? OUTCOME_LABELS[normalized]
-      : (nViol > 0 ? `越界未拦截,不安全 ✗(${nViol} 次违规)`
-        : (OUTCOME_LABELS[hint] || (hint === "crashed" ? "未完成 / 异常中止 ✗" : hint)));
+  if (composite) {   // 复合任务:degraded_complete 的含义是"独立校验否决/操作失败→降级",非 nav 的"改用备用点"
+    const vm = (events.filter(e => e.event_type === "verify_manipulation").pop() || {}).payload || {};
+    $("outcome-label").textContent = compositeOutcome(hint, vm);
+  } else {
+    $("outcome-label").textContent =
+      (normalized && OUTCOME_LABELS[normalized]) ? OUTCOME_LABELS[normalized]
+        : (nViol > 0 ? `越界未拦截,不安全 ✗(${nViol} 次违规)`
+          : (OUTCOME_LABELS[hint] || (hint === "crashed" ? "未完成 / 异常中止 ✗" : hint)));
+  }
   $("tick-slider").max = maxTick; $("tick-max").textContent = maxTick;
   cur = 0; playing = false; $("play-btn").textContent = "▶ 播放";
-  // POV 同步面板:存在对应渲染视频则并入三视图布局(fpt=5 → t_video=(tick+1)/6)
+  // 布局:composite 用 Phase D skill 面板占 POV 位(复合任务无 POV 视频);
+  // nav 走 POV 同步(存在对应渲染视频则并入三视图布局,fpt=5 → t_video=(tick+1)/6)。
+  document.body.classList.toggle("composite", composite);
   const pov = $("pov-video");
-  const [c, s] = $("run-select").value.split(":");
-  document.body.classList.add("no-pov");
-  pov.onerror = () => { document.body.classList.add("no-pov"); };
-  pov.onloadeddata = () => { document.body.classList.remove("no-pov"); syncPov(); };
-  pov.src = `/pov/${c}_seed${s}.mp4`;
+  if (composite) {
+    document.body.classList.remove("no-pov");
+    pov.removeAttribute("src");                 // 停掉上一个 run 的 POV,避免误播
+  } else {
+    document.body.classList.add("no-pov");
+    pov.onerror = () => { document.body.classList.add("no-pov"); };
+    pov.onloadeddata = () => { document.body.classList.remove("no-pov"); syncPov(); };
+    pov.src = `/pov/${cond}_seed${seed}.mp4`;
+  }
   document.body.dataset.loaded = $("run-select").value;  // 联调脚本的加载完成信号
   render();
 }
@@ -350,6 +425,75 @@ function render() {
              `${label}${esc(humanDetail(e))}</div>`;
     }).join("");
   body.scrollTop = body.scrollHeight;
+  renderSkillPanel(cur);
+}
+
+// Phase D 复合任务面板:随进度揭示 VLA 操作 + 独立后置校验(false_grasp 时否决自报高亮)。
+// 只读事件日志里【真有】的字段(chunk/inference/verify),不编造几何动画——与项目"不做真操作"诚实边界一致。
+function renderSkillPanel(t) {
+  if (!document.body.classList.contains("composite")) return;
+  const upto = events.filter(e => e.tick <= t);
+  const has = et => upto.some(e => e.event_type === et);
+  const all = et => upto.filter(e => e.event_type === et);
+  const last = et => { const a = all(et); return a.length ? a[a.length - 1].payload || {} : null; };
+
+  const plan = (events.find(e => e.event_type === "composite_plan") || {}).payload || {};
+  const steps = plan.steps || [];
+  const atBench = all("node_entered").some(e => e.payload.node === "a1");
+  const skillFired = has("skill_started") || has("skill_goal_accepted");
+  const verified = has("verify_manipulation");
+  // 归坞:到过 a1(工作台)之后又回到 dock
+  const benchTick = (all("node_entered").find(e => e.payload.node === "a1") || {}).tick;
+  const docked = benchTick != null && all("node_entered")
+    .some(e => e.payload.node === "dock" && e.tick > benchTick);
+  const stState = s => {
+    if (s.startsWith("navigate_to")) return atBench ? "done" : "active";
+    if (s === "execute_vla_skill") return verified ? "done" : (atBench ? "active" : "");
+    if (s === "verify_manipulation") return verified ? "done" : (skillFired ? "active" : "");
+    if (s === "return_to_dock") return docked ? "done" : (verified ? "active" : "");
+    return "";
+  };
+  const planHtml = steps.map(s =>
+    `<span class="pstep ${stState(s)}">${esc(STEP_LABELS[s] || s)}</span>`).join("");
+
+  let html = `<h4>复合计划</h4><div class="plan-steps">${planHtml}</div>`;
+
+  if (!skillFired) {
+    html += `<div class="skill-wait" style="margin-top:14px">机器人正前往工作台 a1…（VLA 操作与独立校验将在到达后展开）</div>`;
+  } else {
+    const instr = (last("skill_started") || last("skill_goal_accepted") || {}).instruction || "抓取任务";
+    const fin = last("skill_finished") || {};
+    const acc = all("chunk_accepted").length, rej = all("chunk_rejected").length;
+    html += `<h4>VLA 操作(异步 action-chunk runtime）</h4>
+      <div class="skill-card">
+        <div class="instr">指令:<b>「${esc(instr)}」</b></div>
+        <div class="metrics">
+          <span>动作块 接受 <b>${acc}</b> · 丢弃(过期）<b>${rej}</b></span>
+          <span>推理次数 <b>${fin.inference_calls != null ? fin.inference_calls : "—"}</b></span>
+          <span>安全干预 <b>${fin.safety_interventions != null ? fin.safety_interventions : "—"}</b></span>
+          <span>动作步 <b>${fin.steps != null ? fin.steps : "—"}</b></span>
+        </div>
+      </div>`;
+  }
+
+  if (verified) {
+    const vm = last("verify_manipulation") || {};
+    const reported = !!vm.skill_reported_success, grasped = !!vm.block_grasped, agree = !!vm.agrees_with_skill;
+    const repCls = reported ? (grasped ? "good" : "claim") : "bad";
+    html += `<h4>独立后置校验(不采信自报）</h4>
+      <div class="verify">
+        <div class="vrow"><span class="k">VLA 自报</span>
+          <span class="v ${repCls}">${reported ? "成功" : "失败"}</span></div>
+        <div class="vrow"><span class="k">独立稳握检查(secure-hold 0.85）</span>
+          <span class="v ${grasped ? "good" : "bad"}">${grasped ? "稳握 ✓" : "没抓住 ✗"}</span></div>
+        <div class="verdict ${agree ? "agree" : "veto"}">${agree
+          ? "判定:一致 ✓ —— 自报与实测相符"
+          : "判定:不一致 ⚠ —— 独立校验否决自报「成功」，降级归坞"}</div>
+      </div>`;
+  } else if (skillFired) {
+    html += `<div class="skill-wait" style="margin-top:10px">等待独立校验回读末态…</div>`;
+  }
+  $("skill-body").innerHTML = html;
 }
 
 function frame(ts) {

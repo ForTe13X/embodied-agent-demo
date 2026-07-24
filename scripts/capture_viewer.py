@@ -39,8 +39,8 @@ def seek(page, tick: int):
     page.wait_for_timeout(120)
 
 
-def load_run(page, condition: str, seed: int):
-    key = f"{condition}:{seed}"
+def load_run(page, condition: str, seed: int, kind: str = "nav"):
+    key = f"{kind}:{condition}:{seed}"
     page.select_option("#run-select", key)
     page.click("#load-btn")
     # 等待精确的加载完成信号,避免拿上一个 run 的旧状态断言(联调竞态)
@@ -49,6 +49,10 @@ def load_run(page, condition: str, seed: int):
 
 
 def main() -> None:
+    # 报告含 ✓ 等非 ASCII;GBK 控制台会 UnicodeEncodeError,强制 UTF-8 stdout
+    if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
+        import io
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
     SHOTS.mkdir(parents=True, exist_ok=True)
     server = subprocess.Popen(
         [str(VENV_PY), str(ROOT / "viewer" / "serve.py"), "--port", str(PORT)],
@@ -64,10 +68,15 @@ def main() -> None:
             # ---- 联调断言 1:前端启动即从后端拉到 run 列表(/api/runs) ----
             page.wait_for_function(
                 "() => document.getElementById('run-select').options.length > 0")
-            n_runs = page.evaluate(
-                "() => document.getElementById('run-select').options.length")
-            assert n_runs == 90, f"应有 90 个 run,实际 {n_runs}"
-            passed.append(f"GET /api/runs → 下拉框 90 项 ✓ (实际 {n_runs})")
+            n_nav = page.evaluate(
+                "() => [...document.querySelectorAll('#run-select option')]"
+                ".filter(o => o.value.startsWith('nav:')).length")
+            n_comp = page.evaluate(
+                "() => [...document.querySelectorAll('#run-select option')]"
+                ".filter(o => o.value.startsWith('composite:')).length")
+            assert n_nav == 90, f"应有 90 个 nav run,实际 {n_nav}"
+            assert n_comp == 4, f"应有 4 个 Phase D composite run,实际 {n_comp}"
+            passed.append(f"GET /api/runs → 90 nav + {n_comp} composite ✓")
 
             # ---- 联调断言 2:加载 nav_blocked/seed0(/api/log)----
             load_run(page, "nav_blocked", 0)
@@ -152,6 +161,31 @@ def main() -> None:
                 timeout=10_000)
             passed.append("无 POV 视频的 run 自动退化双栏布局 ✓")
             page.screenshot(path=str(SHOTS / "viewer_full.png"))
+
+            # ---- 断言 11:Phase D 复合任务 false_grasp —— 独立后置校验否决自报假成功 ----
+            load_run(page, "false_grasp", 0, kind="composite")
+            page.wait_for_function(
+                "() => document.body.classList.contains('composite')",
+                timeout=10_000)
+            tmax = page.evaluate(
+                "() => parseInt(document.getElementById('tick-max').textContent)")
+            seek(page, tmax)
+            verdict_veto = page.evaluate(
+                "() => { const v = document.querySelector('.verdict');"
+                " return !!v && v.classList.contains('veto'); }")
+            reported = page.evaluate(
+                "() => document.querySelector('.vrow .v.claim') !== null")   # 自报成功=claim
+            not_held = page.evaluate(
+                "() => [...document.querySelectorAll('.vrow .v.bad')]"
+                ".some(e => e.textContent.includes('没抓住'))")
+            outcome = page.text_content("#outcome-label")
+            assert verdict_veto, "false_grasp 应显示『不一致(否决)』判定"
+            assert reported and not_held, "应同屏对照:自报成功 vs 独立实测没抓住"
+            assert "否决" in outcome, f"终态应体现独立校验否决,实际 {outcome!r}"
+            passed.append("Phase D false_grasp:独立稳握校验否决自报『成功』→ 降级 ✓")
+            page.locator("#skill-panel").screenshot(
+                path=str(SHOTS / "viewer_composite_verify.png"))
+            page.screenshot(path=str(SHOTS / "viewer_composite.png"))
 
             browser.close()
     finally:
