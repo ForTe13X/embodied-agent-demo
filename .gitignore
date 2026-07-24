@@ -10,3 +10,5 @@ phase_b/audit_bag/
 # POV 渲染副产物:帧序列 + de-risk 单帧(可由 povgen/render*.sh 复现,不入库)
 povgen/frames*/
 povgen/_*.png
+# 飞轮原料(可由 mine_failures.py 复现;非确定;SUMMARY.md 入库作快照)
+flywheel/failure_dataset.jsonl
