@@ -134,6 +134,9 @@ class VLASkillActionServer(Node):
         out.steps = res.steps
         out.safety_interventions = res.safety_interventions
         out.stale_drops = res.stale_drops
+        # 世界末态回读随 Result 过 wire —— 客户端(RosSkillServer)据此做独立后置校验,
+        # 与 status 分开来源(status 是 skill 自报,block_grasped 是 sim/世界读回)。
+        out.block_grasped = bool(getattr(getattr(rt.sim, "block", None), "grasped", False))
         if res.success:
             out.status, out.code, out.retriable = "succeeded", "", False
             goal_handle.succeed()

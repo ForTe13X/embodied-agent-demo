@@ -90,9 +90,11 @@ def main() -> None:
             res = _wait(gh.get_result_async(), what="result[A]")
             r, st = res.result, res.status
             print(f"[A] status={r.status} reason={r.terminal_reason} steps={r.steps} "
-                  f"feedbacks={len(c.feedbacks)} goal_status={st}")
+                  f"grasped={r.block_grasped} feedbacks={len(c.feedbacks)} goal_status={st}")
             if r.status != "succeeded" or r.terminal_reason != "grasped":
                 fails.append(f"[A] 应 succeeded/grasped,实得 {r.status}/{r.terminal_reason}")
+            if not r.block_grasped:
+                fails.append("[A] block_grasped 应为 True(世界末态回读:方块已抓住)")
             if st != GoalStatus.STATUS_SUCCEEDED:
                 fails.append(f"[A] action 状态应 SUCCEEDED,实得 {st}")
             if not c.feedbacks:
@@ -131,7 +133,10 @@ def main() -> None:
         assert gh.accepted
         res = _wait(gh.get_result_async(), what="result[C]")
         r, st = res.result, res.status
-        print(f"[C] status={r.status} code={r.code} reason={r.terminal_reason} goal_status={st}")
+        print(f"[C] status={r.status} code={r.code} reason={r.terminal_reason} "
+              f"grasped={r.block_grasped} goal_status={st}")
+        if r.block_grasped:
+            fails.append("[C] 安全停后 block_grasped 应为 False(方块没抓住)")
         if r.status != "failed" or r.code != "VLA_UNSAFE_STOP" or r.retriable \
                 or not r.terminal_reason.startswith("must_stop"):
             fails.append(f"[C] 应 failed/VLA_UNSAFE_STOP/must_stop*,实得 "

@@ -114,14 +114,17 @@ def register_vla_skill(registry: ToolRegistry, sim_factory: Callable[[], tuple],
         return r
 
     async def verify_skill_postcondition(p: SkillGoalIdIn) -> dict:
-        """【独立后置校验】回读 sim 末态判定,**不采信 skill 自报的 success**。
-        并返回 agrees_with_skill —— 自报与实测背离本身就是高价值审计信号。"""
-        sim = server.sim_of(p.skill_goal_id)
-        if sim is None:
-            raise ToolError("UNKNOWN_SKILL_GOAL", f"skill goal {p.skill_goal_id} 不存在")
+        """【独立后置校验】回读世界末态判定,**不采信 skill 自报的 success**。
+        末态回读(block_grasped)随终态 result 一起来 —— 传输无关,in-process 与 ROS 同源;
+        与 skill 自报的 status 分开来源比对,agrees_with_skill 背离本身是高价值审计信号。"""
         r = server.result(p.skill_goal_id)
-        reported = bool(r and r.get("status") == "succeeded")
-        grasped = bool(sim.block.grasped)
+        if r is None:
+            if server.feedback(p.skill_goal_id) is None:
+                raise ToolError("UNKNOWN_SKILL_GOAL", f"skill goal {p.skill_goal_id} 不存在")
+            raise ToolError("SKILL_NOT_FINISHED", "skill 仍在飞,末态未定",
+                            retriable=False, counts_circuit=False)
+        grasped = bool(r.get("block_grasped"))
+        reported = r.get("status") == "succeeded"
         return {"verified": grasped, "method": "independent_sim_readback",
                 "block_grasped": grasped, "skill_reported_success": reported,
                 "agrees_with_skill": grasped == reported}

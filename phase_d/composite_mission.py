@@ -49,16 +49,16 @@ def _independent_postcheck(server, skill: dict) -> tuple[bool, dict]:
     旧实现是 `manipulation_ok = skill["outcome"] == "succeeded"` 然后 emit verified=True ——
     一个恒真的同义反复:skill 说成功就"校验通过"。真正要防的恰恰是"skill 自报成功但物体
     其实没抓住"这类失败模式,而那种情况下自报永远查不出来。
-    这里改为回读 sim 中方块的实际状态,并把"是否与 skill 自报一致"一并写进审计日志——
-    两者不一致本身就是高价值信号。
+    这里改为回读世界末态(block_grasped,随终态 result 一起来,传输无关),并把"是否与 skill
+    自报一致"一并写进审计日志——两者不一致本身就是高价值信号。
     """
     sid = skill.get("skill_goal_id")
-    sim = server.sim_of(sid) if sid else None
+    r = server.result(sid) if sid else None
     reported = skill.get("outcome") == "succeeded"
-    if sim is None:
-        return False, {"method": "independent_sim_readback", "reason": "no_sim_handle",
+    if r is None or "block_grasped" not in r:
+        return False, {"method": "independent_sim_readback", "reason": "no_readback",
                        "skill_reported_success": reported}
-    grasped = bool(sim.block.grasped)
+    grasped = bool(r["block_grasped"])
     return grasped, {"method": "independent_sim_readback", "block_grasped": grasped,
                      "skill_reported_success": reported,
                      "agrees_with_skill": grasped == reported}
