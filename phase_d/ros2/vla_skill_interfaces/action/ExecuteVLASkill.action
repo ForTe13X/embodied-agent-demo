@@ -14,6 +14,7 @@ string status              # succeeded | failed | canceled
 string terminal_reason     # grasped / must_stop:… / no_progress / timeout / canceled
 string code                # VLA_UNSAFE_STOP / VLA_NO_PROGRESS / VLA_TIMEOUT / VLA_CANCELED / ""(成功)
 bool retriable             # 安全停恒 false(Skill Supervisor 据此绝不重试)
+bool block_grasped         # 世界末态回读(独立后置校验用):方块是否真被抓住,与 status 分开来源
 int32 steps
 int32 safety_interventions
 int32 stale_drops

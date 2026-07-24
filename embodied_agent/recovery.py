@@ -43,9 +43,10 @@ RECOVERY_CHAINS: dict[FaultClass, list[str]] = {
     FaultClass.SENSOR_FAULT: ["skip_step_degraded", "pause_and_escalate"],
     FaultClass.LOW_BATTERY: ["dock_recharge_resume"],
     FaultClass.TOOL_FAILURE: ["skip_step_degraded", "failure_report_and_degrade"],
-    # 两类都【不在编排层重试】:重试是 Skill Supervisor 的职责(skill 之上、编排之下),
-    # 故障能上浮到编排层,本身就说明 skill 那一层已经尽力了。编排层只做降级跳过 + 继续
-    # 剩余任务(随后安全归坞),不再"多试一次"——否则就是两层抢救同一个错误(反模式)。
+    # 到了【恢复链】就不再重试:可重试的 skill 失败(no_progress/timeout)已在 observer 里
+    # 嵌入的 Skill-Supervisor 角色重试过 MAX_SKILL_RETRIES 次(D3);耗尽后才上浮成 SKILL_FAILED。
+    # 故恢复链只做降级跳过 + 继续剩余任务(随后安全归坞),不再"多试一次"——否则就是两层
+    # 抢救同一个错误(反模式)。安全停(SKILL_UNSAFE)从不重试,直接降级。
     FaultClass.SKILL_UNSAFE: ["skip_step_degraded"],
     FaultClass.SKILL_FAILED: ["skip_step_degraded"],
 }

@@ -90,3 +90,69 @@ def test_unreachable_skill_degrades_and_still_docks(tmp_path):
     assert any(f["payload"]["fclass"] == "skill_failed" for f in faults), \
         f"应归类 skill_failed,实得 {[f['payload']['fclass'] for f in faults]}"
     assert rt.world.robot_node == "dock"
+
+
+# ---- D3:graph observer 嵌入 skill 重试(可重试失败先重试再降级) ----
+
+def test_retriable_skill_failure_retries_before_degrading(tmp_path):
+    """unreachable(no_progress,retriable)→ graph observer 先重试 MAX_SKILL_RETRIES 次,
+    再上浮 SKILL_FAILED 降级 → execute_vla_skill 应被调用 1+2=3 次(复审:此前只 1 次、不重试)。"""
+    rt, final, events = _run("unreachable")
+    execs = _tools(events, "execute_vla_skill")
+    assert len(execs) == 3, f"应重试 2 次(共 3 次派发),实得 {len(execs)}"
+    retries = [e for e in events if e["event_type"] == "retry"
+               and e["payload"].get("owner") == "graph_embedded"]
+    assert len(retries) == 2, f"应有 2 条 graph 内嵌重试事件,实得 {len(retries)}"
+    faults = _ev(events, "fault_classified")
+    assert any(f["payload"]["fclass"] == "skill_failed" for f in faults)
+    assert rt.world.robot_node == "dock"          # 重试耗尽后仍安全归坞
+
+
+def test_unsafe_skill_never_retries_even_though_retriable_path_exists(tmp_path):
+    """安全停 retriable=False → 即便重试机制存在也一次都不重试(execute_vla_skill 只调 1 次)。"""
+    _, _, events = _run("unsafe")
+    assert len(_tools(events, "execute_vla_skill")) == 1
+    assert not [e for e in events if e["event_type"] == "retry"]
+
+
+# ---- D3 复审:低电量续跑不得污染后续 skill 的重试预算 ----
+
+def test_dock_resume_does_not_starve_later_skill_retry_budget(tmp_path):
+    """复审 medium:skill_retries 按绝对 queue_idx 记键,dock_resume 重编号队列后残留计数会撞键、
+    静默剥夺后续 skill 的重试预算。修复:resume 时清空 skill_retries。断言 skillB 仍得完整重试。"""
+    import asyncio as _a
+    from embodied_agent.graph import run_graph as _rg
+    from embodied_agent.runtime import RunConfig as _RC, build_runtime as _bld
+    from vla_skill_tool import make_sim_factory, register_vla_skill
+
+    mission = [{"kind": "navigate", "target": "a1"},
+               {"kind": "vla_skill", "instruction": "pick", "timeout_s": 5.0},   # skillA (idx1)
+               {"kind": "navigate", "target": "a2"},
+               {"kind": "vla_skill", "instruction": "pick", "timeout_s": 5.0},   # skillB (idx3)
+               {"kind": "navigate", "target": "dock"}]
+    rt = _bld(_RC(condition="d3_resume", seed=0, fault_specs=[], initial_battery_pct=24.0))
+    register_vla_skill(rt.registry, make_sim_factory("unreachable"))
+    _a.run(_rg(rt, mission_queue=list(mission)))
+    ev = rt.event_log.events
+    # 每个 unreachable skill 应得 1+2=3 次派发;两个 skill 共 6 次(修复前 skillB 因残留计数只得 1 次 → 共 4)
+    execs = [e for e in ev if e["event_type"] == "tool_call"
+             and e["payload"].get("tool") == "execute_vla_skill"]
+    assert len(execs) == 6, f"两个 skill 各应重试 2 次(共 6 次派发),实得 {len(execs)}"
+    assert any(e["event_type"] == "queue_resumed" for e in ev), "本用例应触发过 dock_resume 续跑"
+    assert rt.world.robot_node == "dock"
+
+
+# ---- D3 S6:独立后置校验名副其实 —— 弱握假成功被独立稳握校验否决 ----
+
+def test_false_grasp_independent_postcheck_vetoes_self_reported_success(tmp_path):
+    """弱握:runtime 以边缘力度(gripper 0.75)触发 success,但独立 verify_grasp(需稳握 0.85)判未握。
+    此前 block_grasped 与 success 同源于 sim.block.grasped,背离分支是死代码;S6 让 block_grasped 走
+    独立稳握判据后,'自报成功但没稳握'终于可被查出。graph 据独立校验否决自报成功 → SKILL_FAILED 降级。"""
+    rt, final, events = _run("false_grasp")
+    pc = _ev(events, "verify_manipulation")[-1]["payload"]
+    assert pc["skill_reported_success"] is True, "runtime 应自报 succeeded(边缘力度触发)"
+    assert pc["block_grasped"] is False and pc["verified"] is False, "独立稳握校验应判未握"
+    assert pc["agrees_with_skill"] is False
+    assert _ev(events, "verify_disagrees_with_skill"), "背离审计事件应触发(此前是死代码)"
+    assert any(f["payload"]["fclass"] == "skill_failed" for f in _ev(events, "fault_classified"))
+    assert rt.world.robot_node == "dock"

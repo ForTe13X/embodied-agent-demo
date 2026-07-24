@@ -58,24 +58,36 @@ def make_sim_factory(scenario: str) -> Callable[[], tuple]:
         if scenario == "unreachable":                  # 目标在盒外 → 永远够不到 → no_progress
             sim = TabletopSim(block=Block(pos=(0.9, 0.0, 0.03)))
             return sim, MockVLAPolicy(PolicyConfig(target_pos=(0.9, 0.0, 0.06)), seed=0), shield
+        if scenario == "false_grasp":                  # 弱握:边缘力度触发 success,但没稳握
+            # gripper 0.75 >= grasp_close(0.7) → runtime 判 success;< secure_close(0.85) →
+            # 独立 verify_grasp 判未稳握 → reported=True 但 verified=False,背离审计信号真被触发
+            return TabletopSim(), MockVLAPolicy(PolicyConfig(target_gripper=0.75), seed=0), shield
         raise ValueError(scenario)
     return factory
 
 
-def register_vla_skill(registry: ToolRegistry, sim_factory: Callable[[], tuple],
+def register_vla_skill(registry: ToolRegistry, sim_factory: Callable[[], tuple] | None = None,
                        *, mission_id: str = "composite",
-                       contract: PolicyContract | None = None) -> SkillServer:
+                       contract: PolicyContract | None = None,
+                       server=None):
     """把四个 skill 工具加到现有 registry.tools —— 不改 Phase A 核心,同一门禁/日志路径。
-    返回 SkillServer,供**独立 postcheck** 读末态(见 sim_of)。"""
+
+    `server`:任何实现 SkillServer 接口(send_goal/feedback/cancel/result)的对象。默认用
+    in-process SkillServer(由 sim_factory 造 runtime);传入 RosSkillServer 即让 registry 经
+    ROS 2 ActionClient 驱动远端 skill —— **同一 registry 门禁路径,底层传输可换**(与 mock⇄rclpy
+    adapter 同一思路)。返回该 server(供独立 postcheck 读 result 里的 block_grasped)。"""
     log = registry.log
     call_n = {"i": 0}
 
-    def runtime_factory() -> VLASkillRuntime:
-        sim, policy, shield = sim_factory()
-        return VLASkillRuntime(policy, shield, sim, contract=contract,
-                               emit_fn=lambda et, **p: log.emit("vla_skill", et, **p))
+    if server is None:
+        assert sim_factory is not None, "未给 server 时必须给 sim_factory"
 
-    server = SkillServer(runtime_factory)
+        def runtime_factory() -> VLASkillRuntime:
+            sim, policy, shield = sim_factory()
+            return VLASkillRuntime(policy, shield, sim, contract=contract,
+                                   emit_fn=lambda et, **p: log.emit("vla_skill", et, **p))
+
+        server = SkillServer(runtime_factory)
 
     async def execute_vla_skill(p: ExecuteVLASkillIn) -> dict:
         call_n["i"] += 1
@@ -114,14 +126,21 @@ def register_vla_skill(registry: ToolRegistry, sim_factory: Callable[[], tuple],
         return r
 
     async def verify_skill_postcondition(p: SkillGoalIdIn) -> dict:
-        """【独立后置校验】回读 sim 末态判定,**不采信 skill 自报的 success**。
-        并返回 agrees_with_skill —— 自报与实测背离本身就是高价值审计信号。"""
-        sim = server.sim_of(p.skill_goal_id)
-        if sim is None:
-            raise ToolError("UNKNOWN_SKILL_GOAL", f"skill goal {p.skill_goal_id} 不存在")
+        """【独立后置校验】回读世界末态判定,**不采信 skill 自报的 success**。
+        末态回读(block_grasped)随终态 result 一起来 —— 传输无关,in-process 与 ROS 同源;
+        与 skill 自报的 status 分开来源比对,agrees_with_skill 背离即审计信号。
+        **诚实边界(复审)**:传输层已做对(回读与 status 分开采集、传输无关);但当前 kinematic sim 里
+        runtime 的 success 本身就由同一 `sim.block.grasped` 派生(vla_skill_runtime 抓住即置 success),
+        故此 sim 结构下 reported 与 grasped 恒一致、背离分支不可复现。要让独立性名副其实,需让 block_grasped
+        来自与 success 不同的判据(接触/位姿几何),属更高保真 sim / 真机的事。"""
         r = server.result(p.skill_goal_id)
-        reported = bool(r and r.get("status") == "succeeded")
-        grasped = bool(sim.block.grasped)
+        if r is None:
+            if server.feedback(p.skill_goal_id) is None:
+                raise ToolError("UNKNOWN_SKILL_GOAL", f"skill goal {p.skill_goal_id} 不存在")
+            raise ToolError("SKILL_NOT_FINISHED", "skill 仍在飞,末态未定",
+                            retriable=False, counts_circuit=False)
+        grasped = bool(r.get("block_grasped"))
+        reported = r.get("status") == "succeeded"
         return {"verified": grasped, "method": "independent_sim_readback",
                 "block_grasped": grasped, "skill_reported_success": reported,
                 "agrees_with_skill": grasped == reported}

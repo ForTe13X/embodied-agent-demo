@@ -29,6 +29,8 @@ from .runtime import (
 )
 from .world import DOCK
 
+MAX_SKILL_RETRIES = 2   # D3:编排层嵌入的 skill 重试上限(与 Skill Supervisor 的 max_retries 一致)
+
 
 class AgentState(TypedDict, total=False):
     queue: list[dict]
@@ -41,6 +43,7 @@ class AgentState(TypedDict, total=False):
     skill_watchdog_s: Optional[float]    # D2:skill 兜底看门狗(墙钟秒)
     active_skill_goal: Optional[str]   # D2:在飞的 VLA skill goal 句柄(与 nav 同构)
     skill_postcheck: Optional[dict]    # D2:独立后置校验证据(不采信 skill 自报)
+    skill_retries: Optional[dict]      # D3:step_idx → 已重试次数(可重试 skill 失败)
     waiting_charge: bool
     fault: Optional[dict]           # {fclass, context}
     attempts: dict[str, int]        # 每类故障累计出现次数(升级用)
@@ -71,8 +74,11 @@ def build_graph(rt: Runtime):
         if state.get("resume_queue"):
             queue = state["resume_queue"]
             log.emit("planner", "queue_resumed", steps=queue)
+            # 续跑队列是 queue[i:] 的重新编号(0 基),而 skill_retries 按【绝对 queue_idx】记键 ——
+            # 不清空会让残留计数与重编号后的步撞键、静默剥夺后续 skill 的重试预算(复审实测)。
+            # 充电续跑是自然的重置点:给续跑段全新的重试预算,语义合理。
             return {"queue": queue, "queue_idx": 0, "resume_queue": None,
-                    "route": "exec"}
+                    "skill_retries": {}, "route": "exec"}
         # D2:允许显式给一条复合任务队列(nav + vla_skill 混编),否则按 intent 生成巡检队列。
         queue = state.get("mission_queue") or build_queue(intent)
         log.emit("planner", "plan_built", mission=intent.mission, steps=queue)
@@ -263,6 +269,19 @@ def build_graph(rt: Runtime):
                              step={"kind": "vla_skill"}, steps=r.data.get("steps"))
                     return {"active_skill_goal": None,
                             "queue_idx": state["queue_idx"] + 1,
+                            "skill_postcheck": evidence, "route": "exec"}
+                # D3:可重试的 skill 失败(no_progress/timeout)在编排层【嵌入的 Skill Supervisor
+                # 角色】里先重试至多 MAX_SKILL_RETRIES 次,再上浮为 SKILL_FAILED 故障 —— 让正式 graph
+                # 路径与 composite_mission 的 supervisor 重试语义一致(复审:graph 路径此前一次不重试)。
+                # 安全停(retriable=False)与 verify 不通过的成功都不走这里,直接上浮。
+                idx = state["queue_idx"]
+                retries = dict(state.get("skill_retries") or {})
+                used = retries.get(idx, 0)
+                if r.data.get("retriable") and used < MAX_SKILL_RETRIES:
+                    retries[idx] = used + 1
+                    log.emit("skill_supervisor", "retry", attempt=used,
+                             code=r.data.get("code"), owner="graph_embedded")
+                    return {"active_skill_goal": None, "skill_retries": retries,
                             "skill_postcheck": evidence, "route": "exec"}
                 fclass = (FaultClass.SKILL_UNSAFE
                           if r.data.get("code") == "VLA_UNSAFE_STOP"

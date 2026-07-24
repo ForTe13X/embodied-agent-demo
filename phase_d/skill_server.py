@@ -117,6 +117,12 @@ class SkillServer:
         """任务完成即收敛为终态(幂等),并释放在飞锁。"""
         if h["terminal"] is not None or not h["task"].done():
             return
+        # 世界末态回读随终态一起带出(D3):独立后置校验据此判定,与 skill 自报的 success 分开来源。
+        # 让 result 契约【传输无关】。block_grasped 用 verify_grasp() 现算【稳握】(独立判据,
+        # 严于 runtime success 的触发阈)—— 使 agrees_with_skill 背离在"边缘力度勉强成功"时真能出现。
+        _sim = h["rt"].sim
+        grasped = bool(_sim.verify_grasp() if hasattr(_sim, "verify_grasp")
+                       else getattr(getattr(_sim, "block", None), "grasped", False))
         try:
             res = h["task"].result()
             code, retriable = (None, False) if res.success else classify(res.terminal_reason)
@@ -124,7 +130,7 @@ class SkillServer:
                 "skill_goal_id": sid,
                 "status": "succeeded" if res.success else "failed",
                 "terminal_reason": res.terminal_reason,
-                "code": code, "retriable": retriable,
+                "code": code, "retriable": retriable, "block_grasped": grasped,
                 "steps": res.steps, "safety_interventions": res.safety_interventions,
                 "stale_drops": res.stale_drops, "inference_calls": res.inference_calls,
                 "elapsed_s": res.elapsed_s,
@@ -132,13 +138,14 @@ class SkillServer:
         except asyncio.CancelledError:
             h["terminal"] = {"skill_goal_id": sid, "status": "failed",
                              "terminal_reason": "canceled", "code": "VLA_CANCELED",
-                             "retriable": False, "steps": 0, "safety_interventions": 0,
-                             "stale_drops": 0, "inference_calls": 0, "elapsed_s": 0.0}
+                             "retriable": False, "block_grasped": grasped, "steps": 0,
+                             "safety_interventions": 0, "stale_drops": 0,
+                             "inference_calls": 0, "elapsed_s": 0.0}
         except Exception as e:                      # runtime 内部异常也要收敛成终态,不悬挂
             h["terminal"] = {"skill_goal_id": sid, "status": "failed",
                              "terminal_reason": f"runtime_error:{type(e).__name__}",
                              "code": "VLA_RUNTIME_ERROR", "retriable": False,
-                             "steps": 0, "safety_interventions": 0, "stale_drops": 0,
-                             "inference_calls": 0, "elapsed_s": 0.0}
+                             "block_grasped": grasped, "steps": 0, "safety_interventions": 0,
+                             "stale_drops": 0, "inference_calls": 0, "elapsed_s": 0.0}
         if self._active == sid:
             self._active = None

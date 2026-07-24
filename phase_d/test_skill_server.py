@@ -175,3 +175,37 @@ def test_inflight_result_polls_do_not_trip_circuit_breaker():
         assert final.data["status"] == "succeeded"
 
     asyncio.run(go())
+
+
+def test_register_vla_skill_accepts_explicit_server():
+    """register_vla_skill(server=X) 用传入的 server 驱动 registry 调用 —— 证明 registry→server 的
+    plumbing(RosSkillServer 是同接口的另一实现,其 ROS 行为由容器 smoke 覆盖;两半合起来即
+    registry 经 ROS 驱动远端 skill)。"""
+    from skill_server import SkillServer  # noqa: E402
+    from vla_skill_runtime import VLASkillRuntime  # noqa: E402
+    from mock_vla_policy import MockVLAPolicy, PolicyConfig  # noqa: E402
+    from safety_shield import SafetyShield  # noqa: E402
+    from tabletop_sim import TabletopSim  # noqa: E402
+
+    rt = build_runtime(RunConfig(condition="test", seed=0, fault_specs=[]))
+
+    def factory():
+        return VLASkillRuntime(MockVLAPolicy(PolicyConfig(), seed=0),
+                               SafetyShield(), TabletopSim())
+
+    my_server = SkillServer(factory)
+    returned = register_vla_skill(rt.registry, server=my_server)
+    assert returned is my_server, "应返回传入的 server"
+
+    async def go():
+        res = await rt.registry.call("execute_vla_skill", ARGS)
+        assert res.ok, res.error
+        sid = res.data["skill_goal_id"]
+        assert my_server._active == sid, "registry 应驱动传入的 server(而非另建 in-process)"
+        term = await _poll_terminal(rt, sid)
+        assert term["status"] == "succeeded"
+        # 独立 postcheck 也走同一 server 的 result.block_grasped
+        pc = await rt.registry.call("verify_skill_postcondition", {"skill_goal_id": sid})
+        assert pc.ok and pc.data["block_grasped"] is True
+
+    asyncio.run(go())

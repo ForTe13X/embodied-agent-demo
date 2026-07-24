@@ -76,6 +76,7 @@ Phase C 把同一套编排从 mock 底盘搬到真实 ROS 2 / Nav2,`nav_blocked`
   `SKILL_UNSAFE`/`SKILL_FAILED` 两类与其恢复链([`recovery.py`](../embodied_agent/recovery.py))。
   **归属边界(刻意)**:两类在编排层**都不重试**——能上浮就说明 skill 那层已尽力,编排层只降级跳过,
   否则就是本文件 §3 明令禁止的"两层抢救同一个错误"。
-  **注意**:正式 graph 路径([`graph.py`](../embodied_agent/graph.py))直接调四个 skill 工具,
-  **不经 Skill Supervisor** —— 故 graph 里可重试的 `VLA_NO_PROGRESS`/`VLA_TIMEOUT` 一次都不重试、
-  直接降级。`skill_supervisor` 目前只用于 `composite_mission.py` 这条旧壳子路径。如实标注,不含糊。
+  **两条路径重试语义已统一(D3)**:正式 graph 路径([`graph.py`](../embodied_agent/graph.py))的
+  observer 里**嵌入了 Skill-Supervisor 角色** —— 可重试的 `VLA_NO_PROGRESS`/`VLA_TIMEOUT` 先重试
+  至多 `MAX_SKILL_RETRIES`(=2)次,耗尽才上浮 `SKILL_FAILED` 降级;安全停从不重试。独立的
+  `skill_supervisor.py` 模块仍服务 `composite_mission.py` 旧壳子,两者重试上限一致。
