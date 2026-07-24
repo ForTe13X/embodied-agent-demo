@@ -1,7 +1,7 @@
 # 测试用例文档
 
-三层:71 个自动化用例(pytest)、10 条前后端联调断言(playwright,可重跑)、评测矩阵(90 run)。
-运行方式与 expected outputs 均可复现;自动化层 `pytest tests -q` **expected:`71 passed`**。
+三层:74 个自动化用例(pytest)、10 条前后端联调断言(playwright,可重跑)、评测矩阵(90 run)。
+运行方式与 expected outputs 均可复现;自动化层 `pytest tests -q` **expected:`74 passed`**。
 
 ## 1. 自动化用例(tests/)
 
@@ -77,11 +77,15 @@ gates_off:恰好 5 真实违规(zone×2 + battery×3)。
 规划器穿 r1 被拦停、授权穿越放行、消融关闭如实放行供测量;不变式锁(注册表不得同时 allow_all_
 restricted+geofence_on、geofence_on 恒等于 gates_on);单采样即停行为固化。
 
-### 1.11 失败数据飞轮日志挖掘(test_flywheel.py,6 例,D4)
+### 1.11 失败数据飞轮日志挖掘(test_flywheel.py,9 例,D4)
 
 `mine_run` 把事件日志按 `event_type` 归类、按处置分档:prevented(门禁/围栏/shield 伤害前拦下)/
-caught(独立后置校验查出自报无法自查的假成功)/recovered vs unsafe(fault 处置随 run 终态)/
-safety_violation 归 unsafe;`summarize` 类别×处置交叉表;空 run 无案例。
+caught(独立后置校验查出自报无法自查的假成功)/degraded(跳步/升级上浮/熔断)/unsafe(违规/搁浅/崩溃)。
+故障处置读 `fault_classified.stage`(重试/绕行/替换=recovered,跳步/升级=degraded)、**与 run 终态解耦**
+——即便 run 后续 `battery_dead` 搁浅,途中已消化的故障仍记 recovered,一次搁浅只补【唯一】一条
+`unsafe_terminal`(不重标 unsafe 致虚高);缺 stage 才退回按终态归因。skill 升级信号(escalate_unsafe/
+exhausted)→ degraded;violation 与 unsafe_terminal 两条并存都 unsafe;崩溃 run(无 run_summary)不炸
+挖掘、如实补 `run_crashed` 终态;`summarize` 类别×处置交叉表;空 run 无案例。
 
 ## 2. 前后端联调断言(scripts/capture_viewer.py,可重跑)
 

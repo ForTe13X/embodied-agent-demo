@@ -116,11 +116,15 @@ learned skill(如 VLA)  图像 + 指令 + 本体状态 → 连续动作序列(ac
                   Observer / PostCheck / Replay → Failure Data Flywheel
 ```
 
-> **飞轮的地基已落地(D4,不需硬件)**:[`mine_failures.py`](../mine_failures.py) 把 `runs/` 与
-> `runs_composite/` 的事件日志挖成【结构化、带处置标注的失败案例集】(`flywheel/`)——门禁/围栏/
-> shield/独立后置校验/恢复链每一次拦下或消化的出错都被归类归档(prevented/caught/recovered/
-> degraded/unsafe)。**诚实边界**:这是**日志挖掘,不训练**;真正的闭环(回灌微调 learned policy)
-> 需真实 policy/数据/硬件,仍属 Phase E+。即"飞轮的原料生产线已通,回灌那一环待硬件"。
+> **飞轮的地基已落地(D4,不需硬件)**:[`mine_failures.py`](../mine_failures.py) 把 `runs/`、
+> `runs_composite/` 与 `phase_c/runs_real/`(真实 Nav2 / loopback)的事件日志挖成【结构化、带处置
+> 标注的失败案例集】(`flywheel/`)——门禁/围栏/shield/独立后置校验/恢复链凡有拦截或消化即按处置
+> 归档(prevented/caught/recovered/degraded/unsafe);故障处置读其自身恢复 `stage`、与 run 终态**解耦**
+> (一次搁浅只记 1 条 unsafe 终态,途中已消化的故障仍记 recovered,不虚高)。**本批口径诚实标注**:
+> `caught` 与围栏 `prevented` 本批为 **0**(现有日志无 `false_grasp` / 穿越受限区场景),分类器已在
+> `test_flywheel` 钉死、待相应场景日志接入即产样本(能力就绪、本批无输入)。**诚实边界**:这是**日志
+> 挖掘,不训练**;真正的闭环(回灌微调 learned policy)需真实 policy/数据/硬件,仍属 Phase E+。即
+> "飞轮的原料生产线已通,回灌那一环待硬件"。
 
 真正的主张不是"我训了个 VLA",而是:**我把经典机器人栈和 learned policy 接到同一个可控
 runtime 中,明确了各层恢复职责,并让 learned skill 能被安全取消、异步执行、事后验证、失败再训练。**

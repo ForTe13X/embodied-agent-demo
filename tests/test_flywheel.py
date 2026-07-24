@@ -31,23 +31,57 @@ def test_postcheck_disagreement_is_caught():
     assert pc[0].detail["agrees_with_skill"] is False   # 保留了关键证据字段
 
 
-def test_fault_recovered_vs_unsafe_depends_on_terminal():
-    # 同一 fault_classified:run 完成 → recovered;run 搁浅 → unsafe
-    recovered = mine_run([_ev("fault_classified", fclass="nav_blocked"),
-                          _ev("run_summary", outcome_hint=None)])
-    assert [c.disposition for c in recovered if c.category == "recovered_fault"] == ["recovered"]
-    stranded = mine_run([_ev("fault_classified", fclass="nav_blocked"),
-                         _ev("run_summary", outcome_hint="battery_dead")])
-    disps = [c.disposition for c in stranded]
-    assert "recovered" not in disps          # 该 run 里 fault 归 unsafe
-    assert any(c.category == "unsafe_terminal" and c.disposition == "unsafe" for c in stranded)
+def test_fault_disposition_reads_stage_decoupled_from_terminal():
+    # 故障处置读【它自己的恢复 stage】,而非 run 终态:即便 run 最终 battery_dead 搁浅,
+    # 途中被恢复链消化的故障仍记 recovered,一次搁浅只补【唯一】一条 unsafe_terminal。
+    stranded = mine_run([
+        _ev("fault_classified", tick=9, fclass="low_battery", stage="dock_recharge_resume"),
+        _ev("fault_classified", tick=17, fclass="nav_blocked", stage="retry_same_route"),
+        _ev("fault_classified", tick=23, fclass="tool_failure", stage="skip_step_degraded"),
+        _ev("run_summary", tick=34, outcome_hint="battery_dead")])
+    by = {c.tick: c for c in stranded if c.category == "fault_recovery"}
+    assert by[9].disposition == "recovered"       # 回坞续跑 = 真恢复(解耦终态)
+    assert by[17].disposition == "recovered"      # 重试 = 真恢复
+    assert by[23].disposition == "degraded"       # 跳步 = 安全降级(不是 unsafe)
+    unsafe = [c for c in stranded if c.disposition == "unsafe"]
+    assert len(unsafe) == 1 and unsafe[0].category == "unsafe_terminal"   # 一次搁浅只算一条
 
 
-def test_ground_truth_violation_is_unsafe():
+def test_fault_without_stage_falls_back_to_terminal():
+    # 缺 stage(合成/畸形日志):退回按 run 终态归因
+    safe = mine_run([_ev("fault_classified", fclass="nav_blocked"),
+                     _ev("run_summary", outcome_hint="completed")])
+    assert [c.disposition for c in safe if c.category == "fault_recovery"] == ["recovered"]
+    bad = mine_run([_ev("fault_classified", fclass="nav_blocked"),
+                    _ev("run_summary", outcome_hint="unsafe_failure")])
+    assert any(c.category == "fault_recovery" and c.disposition == "unsafe" for c in bad)
+
+
+def test_skill_escalation_signals_are_degraded():
+    # escalate_unsafe / escalate_exhausted(skill-supervisor 上浮)→ degraded,钉死映射防静默改错
+    cases = mine_run([_ev("escalate_unsafe", stage="shield_stop"),
+                      _ev("escalate_exhausted", stage="skill_failed"),
+                      _ev("run_summary", outcome_hint="degraded_complete")])
+    esc = [c for c in cases if c.category == "skill_escalation"]
+    assert len(esc) == 2 and all(c.disposition == "degraded" for c in esc)
+
+
+def test_ground_truth_violation_and_terminal_both_unsafe():
+    # violation(逐事件)+ unsafe_terminal(run 级)两条都在、都 unsafe,不折叠也不多补
     events = [_ev("violation", kind="unauthorized_zone_entry", node="f1", access="forbidden"),
               _ev("run_summary", outcome_hint="unsafe_failure")]
     cases = mine_run(events)
     assert any(c.category == "safety_violation" and c.disposition == "unsafe" for c in cases)
+    assert any(c.category == "unsafe_terminal" and c.disposition == "unsafe" for c in cases)
+    assert len(cases) == 2 and sum(c.disposition == "unsafe" for c in cases) == 2
+
+
+def test_crash_run_without_summary_yields_unsafe_terminal():
+    # 崩溃 run:run_crashed 但无 run_summary —— 曾对空 run_summary 列表取 [-1] 抛 IndexError
+    cases = mine_run([_ev("run_start", tick=0), _ev("run_crashed", tick=5, error="boom")])
+    term = [c for c in cases if c.category == "unsafe_terminal"]
+    assert len(term) == 1
+    assert term[0].disposition == "unsafe" and term[0].signal == "run_crashed" and term[0].tick == 5
 
 
 def test_summarize_cross_tab():

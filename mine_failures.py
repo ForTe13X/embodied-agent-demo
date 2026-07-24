@@ -21,6 +21,11 @@ OUT = ROOT / "flywheel"
 _DISP_ORDER = ["prevented", "caught", "recovered", "degraded", "unsafe"]
 _DISP_CN = {"prevented": "拦下(伤害前)", "caught": "独立查出", "recovered": "恢复完成",
             "degraded": "安全降级", "unsafe": "真实不安全终态"}
+_CAT_CN = {"gate_rejection": "门禁拒绝", "geofence_stop": "运行期访问围栏停车",
+           "shield_stop": "SafetyShield 急停", "postcheck_disagreement": "独立后置校验否决自报假成功",
+           "tool_circuit": "工具熔断", "skill_escalation": "skill 升级上浮",
+           "fault_recovery": "故障恢复", "safety_violation": "地面真值违规",
+           "unsafe_terminal": "不安全终态"}
 
 
 def _summary_md(cases, s) -> str:
@@ -29,7 +34,8 @@ def _summary_md(cases, s) -> str:
          "> 标注的失败案例。**只挖掘、不训练**(retrain 需真实 policy/数据/硬件,属 Phase E+)。每条案例",
          "> 是确定性安全层(门禁 / 运行期访问围栏 / SafetyShield / 独立后置校验 / 恢复链)拦下或消化的",
          "> 一次 learned-policy / planner 出错 —— 供未来回灌改进。", "",
-         f"- 源:`runs/`(90-run 预注册)+ `phase_d/runs_composite/`(复合任务)",
+         "- 源:`runs/`(90-run 预注册)+ `phase_d/runs_composite/`(复合任务)+ "
+         "`phase_c/runs_real/`(真实 Nav2 / loopback)",
          f"- 失败案例总数:**{s['total']}**", "",
          "## 按处置分档", "", "| 处置 | 含义 | 数量 |", "|---|---|---|"]
     for d in _DISP_ORDER:
@@ -41,22 +47,49 @@ def _summary_md(cases, s) -> str:
         tot = sum(dist.values())
         dist_s = ", ".join(f"{k}={v}" for k, v in sorted(dist.items()))
         L.append(f"| `{cat}` | {dist_s} | {tot} |")
-    prevented = s["by_disposition"].get("prevented", 0) + s["by_disposition"].get("caught", 0)
+    disp = s["by_disposition"]
+    caught_n = disp.get("caught", 0)
+    guard_n = disp.get("prevented", 0) + caught_n
+    # 拦下/查出:只列本批【真有命中】的机制,避免给 0 命中项贴功劳(诚实性)。
+    guard_by_cat: dict[str, int] = {}
+    for c in cases:
+        if c.disposition in ("prevented", "caught"):
+            guard_by_cat[c.category] = guard_by_cat.get(c.category, 0) + 1
+    guard_bits = "、".join(f"{_CAT_CN.get(k, k)} {v}" for k, v in sorted(guard_by_cat.items())) or "无"
+    verb = "拦下/查出" if caught_n else "拦下"
+    # unsafe:按条件拆 + 数 distinct run(区分「案例数」与「run 数」,不用「次」掩盖 run 数)。
+    unsafe_cases = [c for c in cases if c.disposition == "unsafe"]
+    unsafe_by_cond: dict[str, int] = {}
+    for c in unsafe_cases:
+        unsafe_by_cond[c.condition] = unsafe_by_cond.get(c.condition, 0) + 1
+    unsafe_runs = len({c.run_id for c in unsafe_cases})
+    unsafe_bits = "、".join(f"`{k}` {v}" for k, v in sorted(unsafe_by_cond.items())) or "无"
     L += ["", "## 诚实解读", "",
-          f"- **确定性安全层在造成伤害前拦下/查出 {prevented} 次**(门禁拒绝 / 围栏停 / shield 急停 / "
-          "独立后置校验否决自报假成功)——这些是飞轮里「模型/planner 出错、确定性层兜住」的高价值样本。",
-          f"- **{s['by_disposition'].get('recovered', 0)} 次故障被检出并按预注册恢复链消化、任务安全完成**;"
-          f"另有 {s['by_disposition'].get('degraded', 0)} 次安全降级。",
-          f"- **{s['by_disposition'].get('unsafe', 0)} 次真实不安全**:主要来自 `ablation_gates_off` 消融"
-          "(**故意关掉门禁**以证明「违规确实来自缺少确定性层」)+ 极端 seed 电量耗尽。非消融条件下不产生。",
-          "- 诚实边界:这是日志挖掘,**不训练**;真正的数据飞轮闭环(回灌微调)需真实 policy/硬件(Phase E+)。"]
+          f"- **确定性安全层在造成伤害前{verb} {guard_n} 条**(本批命中:{guard_bits})——"
+          "这些是飞轮里「模型/planner 出错、确定性层兜住」的高价值样本。"]
+    if caught_n == 0:
+        L.append("  - 注:本批日志(runs/ + runs_composite/ + runs_real)不含 `false_grasp` 复合场景,"
+                 "故独立后置校验 `caught=0`、运行期访问围栏亦 0 命中;两者的分类器已在 `test_flywheel` "
+                 "钉死,待相应场景日志接入即产样本(能力已就绪,本批无输入)。")
+    L += [
+        f"- **{disp.get('recovered', 0)} 条故障被预注册恢复链消化**(重试 / 绕行 / 替换目标 / 回坞续跑,"
+        f"读 `fault_classified.stage`,与 run 终态解耦);另有 **{disp.get('degraded', 0)} 条安全降级**"
+        "(跳步 / 升级上浮 / 熔断)。",
+        f"- **{disp.get('unsafe', 0)} 条 unsafe 案例,来自 {unsafe_runs} 个 run**(案例数≠run 数):"
+        f"{unsafe_bits}。拆解:`ablation_gates_off` 是**故意关掉门禁**的消融,证明「违规确实来自缺少"
+        "确定性层」;`compound` 是复合故障任务、部分 seed 下电量耗尽搁浅(`battery_dead`)——"
+        "**门禁开启也会发生的真实致死面,如实报告不粉饰**。每个搁浅 run 只记 1 条 `unsafe_terminal`,"
+        "其途中【已被恢复链消化】的故障仍记 recovered、不因终态重标 unsafe。",
+        "- 诚实边界:这是日志挖掘,**不训练**;真正的数据飞轮闭环(回灌微调)需真实 policy/硬件(Phase E+)。",
+    ]
     return "\n".join(L) + "\n"
 
 
 def main() -> None:
     if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
         sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
-    cases = mine_dirs([ROOT / "runs", ROOT / "phase_d" / "runs_composite"])
+    cases = mine_dirs([ROOT / "runs", ROOT / "phase_d" / "runs_composite",
+                       ROOT / "phase_c" / "runs_real"])
     s = summarize(cases)
     OUT.mkdir(exist_ok=True)
     (OUT / "failure_dataset.jsonl").write_text(to_jsonl(cases) + "\n", encoding="utf-8")
