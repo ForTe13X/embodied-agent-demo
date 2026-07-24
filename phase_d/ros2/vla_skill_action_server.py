@@ -61,6 +61,8 @@ def make_runtime(scenario: str, contract: PolicyContract) -> VLASkillRuntime:
     elif scenario == "unreachable":                  # 目标在盒外 → no_progress
         sim = TabletopSim(block=Block(pos=(0.9, 0.0, 0.03)))
         policy = MockVLAPolicy(PolicyConfig(target_pos=(0.9, 0.0, 0.06)), seed=0)
+    elif scenario == "false_grasp":                  # 弱握:边缘力度触发 success 但未稳握
+        sim, policy = TabletopSim(), MockVLAPolicy(PolicyConfig(target_gripper=0.75), seed=0)
     else:
         raise ValueError(f"unknown scenario: {scenario}")
     return VLASkillRuntime(policy, shield, sim, contract=contract)
@@ -136,7 +138,8 @@ class VLASkillActionServer(Node):
         out.stale_drops = res.stale_drops
         # 世界末态回读随 Result 过 wire —— 客户端(RosSkillServer)据此做独立后置校验,
         # 与 status 分开来源(status 是 skill 自报,block_grasped 是 sim/世界读回)。
-        out.block_grasped = bool(getattr(getattr(rt.sim, "block", None), "grasped", False))
+        out.block_grasped = bool(rt.sim.verify_grasp() if hasattr(rt.sim, "verify_grasp")
+                                 else getattr(getattr(rt.sim, "block", None), "grasped", False))
         if res.success:
             out.status, out.code, out.retriable = "succeeded", "", False
             goal_handle.succeed()

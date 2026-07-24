@@ -58,6 +58,10 @@ def make_sim_factory(scenario: str) -> Callable[[], tuple]:
         if scenario == "unreachable":                  # 目标在盒外 → 永远够不到 → no_progress
             sim = TabletopSim(block=Block(pos=(0.9, 0.0, 0.03)))
             return sim, MockVLAPolicy(PolicyConfig(target_pos=(0.9, 0.0, 0.06)), seed=0), shield
+        if scenario == "false_grasp":                  # 弱握:边缘力度触发 success,但没稳握
+            # gripper 0.75 >= grasp_close(0.7) → runtime 判 success;< secure_close(0.85) →
+            # 独立 verify_grasp 判未稳握 → reported=True 但 verified=False,背离审计信号真被触发
+            return TabletopSim(), MockVLAPolicy(PolicyConfig(target_gripper=0.75), seed=0), shield
         raise ValueError(scenario)
     return factory
 

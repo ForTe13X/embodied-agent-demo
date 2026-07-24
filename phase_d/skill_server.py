@@ -118,9 +118,11 @@ class SkillServer:
         if h["terminal"] is not None or not h["task"].done():
             return
         # 世界末态回读随终态一起带出(D3):独立后置校验据此判定,与 skill 自报的 success 分开来源。
-        # 让 result 契约【传输无关】—— in-process 与 ROS 都能提供 block_grasped,postcheck 不再依赖
-        # 直接持有一个本地 sim 对象(远端 sim 拿不到)。
-        grasped = bool(getattr(getattr(h["rt"].sim, "block", None), "grasped", False))
+        # 让 result 契约【传输无关】。block_grasped 用 verify_grasp() 现算【稳握】(独立判据,
+        # 严于 runtime success 的触发阈)—— 使 agrees_with_skill 背离在"边缘力度勉强成功"时真能出现。
+        _sim = h["rt"].sim
+        grasped = bool(_sim.verify_grasp() if hasattr(_sim, "verify_grasp")
+                       else getattr(getattr(_sim, "block", None), "grasped", False))
         try:
             res = h["task"].result()
             code, retriable = (None, False) if res.success else classify(res.terminal_reason)

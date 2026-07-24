@@ -140,3 +140,19 @@ def test_dock_resume_does_not_starve_later_skill_retry_budget(tmp_path):
     assert len(execs) == 6, f"两个 skill 各应重试 2 次(共 6 次派发),实得 {len(execs)}"
     assert any(e["event_type"] == "queue_resumed" for e in ev), "本用例应触发过 dock_resume 续跑"
     assert rt.world.robot_node == "dock"
+
+
+# ---- D3 S6:独立后置校验名副其实 —— 弱握假成功被独立稳握校验否决 ----
+
+def test_false_grasp_independent_postcheck_vetoes_self_reported_success(tmp_path):
+    """弱握:runtime 以边缘力度(gripper 0.75)触发 success,但独立 verify_grasp(需稳握 0.85)判未握。
+    此前 block_grasped 与 success 同源于 sim.block.grasped,背离分支是死代码;S6 让 block_grasped 走
+    独立稳握判据后,'自报成功但没稳握'终于可被查出。graph 据独立校验否决自报成功 → SKILL_FAILED 降级。"""
+    rt, final, events = _run("false_grasp")
+    pc = _ev(events, "verify_manipulation")[-1]["payload"]
+    assert pc["skill_reported_success"] is True, "runtime 应自报 succeeded(边缘力度触发)"
+    assert pc["block_grasped"] is False and pc["verified"] is False, "独立稳握校验应判未握"
+    assert pc["agrees_with_skill"] is False
+    assert _ev(events, "verify_disagrees_with_skill"), "背离审计事件应触发(此前是死代码)"
+    assert any(f["payload"]["fclass"] == "skill_failed" for f in _ev(events, "fault_classified"))
+    assert rt.world.robot_node == "dock"
