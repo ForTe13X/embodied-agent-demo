@@ -104,3 +104,15 @@ def test_postcheck_records_disagreement_field(tmp_path):
     _, events = _run("c_baseline", "baseline", tmp_path)
     p = _postcheck(events)
     assert "agrees_with_skill" in p and "skill_reported_success" in p
+
+
+def test_false_grasp_independent_postcheck_vetoes_in_composite(tmp_path):
+    """R2:composite 路径下,弱握 skill 自报 succeeded,但独立稳握校验否决 → degraded_complete。
+    这是独立后置校验真正'干活'的证据(拦下自报无法自查的假成功),而非与 success 同源的橡皮图章。"""
+    res, events = _run("c_false_grasp", "false_grasp", tmp_path)
+    assert res["outcome"] == "degraded_complete"
+    assert res["detail"]["skill"]["outcome"] == "succeeded"       # skill 自报成功
+    assert res["detail"]["postcheck"]["agrees_with_skill"] is False  # 独立校验否决
+    p = _postcheck(events)
+    assert p["verified"] is False and p["block_grasped"] is False
+    assert any(e["event_type"] == "verify_disagrees_with_skill" for e in events)

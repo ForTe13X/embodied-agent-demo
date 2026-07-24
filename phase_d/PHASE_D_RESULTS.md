@@ -8,11 +8,12 @@
 
 ## 预注册评测(3 条件,预期先于结果)
 
-| 条件 | 终态 | skill 归属 | 尝试 | 归坞 | 命中预注册 |
-|---|---|---|---|---|---|
-| baseline | `completed_full` | succeeded(抓到) | 1 | 是 | ✓ |
-| unsafe | `degraded_complete` | **aborted_unsafe** | 1 | 是 | ✓ |
-| unreachable | `degraded_complete` | **escalated** | 3 | 是 | ✓ |
+| 条件 | 终态 | skill 自报 | 尝试 | 归坞 | 自报=实测 | 命中预注册 |
+|---|---|---|---|---|---|---|
+| baseline | `completed_full` | succeeded(抓到) | 1 | 是 | 是 | ✓ |
+| unsafe | `degraded_complete` | **aborted_unsafe** | 1 | 是 | 是 | ✓ |
+| unreachable | `degraded_complete` | **escalated** | 3 | 是 | 是 | ✓ |
+| false_grasp | `degraded_complete` | **succeeded(自报)** | 1 | 是 | **否·独立否决** | ✓ |
 
 复现:`.venv\Scripts\python phase_d\run_composite_eval.py`(审计日志写 `phase_d/runs_composite/`)。
 回归:`pytest phase_d/test_composite.py -q`(7 项)。
@@ -30,6 +31,13 @@
   这正是 [RECOVERY_OWNERSHIP.md](../docs/RECOVERY_OWNERSHIP.md) §1.4:**物理安全类不重试、独立上浮**。
 - **unreachable**:目标够不到 → `no_progress` → Skill Supervisor **重试 2 次**(`retry`×2)仍失败 →
   上浮编排层(`escalate_exhausted`)→ 降级、安全归坞。对应矩阵"连续抓取失败 → Skill Supervisor"。
+- **false_grasp(独立后置校验真正干活的证据)**:policy 以**边缘力度**(gripper 0.75)合爪 → runtime
+  以宽松触发阈判 `succeeded`(**skill 自报成功**)。但**独立稳握校验** `verify_grasp()`(要求
+  gripper≥0.85 且末端确在方块处,判据与 success 不同源)判**未稳握** → `agrees_with_skill=False`,
+  发 `verify_disagrees_with_skill` 事件 → 系统**否决自报成功**、诚实 `degraded_complete`,而非把假成功
+  计入。这就是"独立后置校验"名副其实的地方:它能拦下"skill 说抓住了、其实没稳握"这类**自报无法
+  自查**的失败(而非与 success 同源的橡皮图章)。诚实边界:运动学 sim 里"稳握"仍是几何+夹爪的
+  代理判据,真机需接触/力反馈——但**独立性的机制**在此已被证伪式地演示。
 
 ## 关键证据(在共享事件日志里可核对)
 
