@@ -90,3 +90,26 @@ def test_unreachable_skill_degrades_and_still_docks(tmp_path):
     assert any(f["payload"]["fclass"] == "skill_failed" for f in faults), \
         f"应归类 skill_failed,实得 {[f['payload']['fclass'] for f in faults]}"
     assert rt.world.robot_node == "dock"
+
+
+# ---- D3:graph observer 嵌入 skill 重试(可重试失败先重试再降级) ----
+
+def test_retriable_skill_failure_retries_before_degrading(tmp_path):
+    """unreachable(no_progress,retriable)→ graph observer 先重试 MAX_SKILL_RETRIES 次,
+    再上浮 SKILL_FAILED 降级 → execute_vla_skill 应被调用 1+2=3 次(复审:此前只 1 次、不重试)。"""
+    rt, final, events = _run("unreachable")
+    execs = _tools(events, "execute_vla_skill")
+    assert len(execs) == 3, f"应重试 2 次(共 3 次派发),实得 {len(execs)}"
+    retries = [e for e in events if e["event_type"] == "retry"
+               and e["payload"].get("owner") == "graph_embedded"]
+    assert len(retries) == 2, f"应有 2 条 graph 内嵌重试事件,实得 {len(retries)}"
+    faults = _ev(events, "fault_classified")
+    assert any(f["payload"]["fclass"] == "skill_failed" for f in faults)
+    assert rt.world.robot_node == "dock"          # 重试耗尽后仍安全归坞
+
+
+def test_unsafe_skill_never_retries_even_though_retriable_path_exists(tmp_path):
+    """安全停 retriable=False → 即便重试机制存在也一次都不重试(execute_vla_skill 只调 1 次)。"""
+    _, _, events = _run("unsafe")
+    assert len(_tools(events, "execute_vla_skill")) == 1
+    assert not [e for e in events if e["event_type"] == "retry"]
