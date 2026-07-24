@@ -62,20 +62,28 @@ def make_sim_factory(scenario: str) -> Callable[[], tuple]:
     return factory
 
 
-def register_vla_skill(registry: ToolRegistry, sim_factory: Callable[[], tuple],
+def register_vla_skill(registry: ToolRegistry, sim_factory: Callable[[], tuple] | None = None,
                        *, mission_id: str = "composite",
-                       contract: PolicyContract | None = None) -> SkillServer:
+                       contract: PolicyContract | None = None,
+                       server=None):
     """把四个 skill 工具加到现有 registry.tools —— 不改 Phase A 核心,同一门禁/日志路径。
-    返回 SkillServer,供**独立 postcheck** 读末态(见 sim_of)。"""
+
+    `server`:任何实现 SkillServer 接口(send_goal/feedback/cancel/result)的对象。默认用
+    in-process SkillServer(由 sim_factory 造 runtime);传入 RosSkillServer 即让 registry 经
+    ROS 2 ActionClient 驱动远端 skill —— **同一 registry 门禁路径,底层传输可换**(与 mock⇄rclpy
+    adapter 同一思路)。返回该 server(供独立 postcheck 读 result 里的 block_grasped)。"""
     log = registry.log
     call_n = {"i": 0}
 
-    def runtime_factory() -> VLASkillRuntime:
-        sim, policy, shield = sim_factory()
-        return VLASkillRuntime(policy, shield, sim, contract=contract,
-                               emit_fn=lambda et, **p: log.emit("vla_skill", et, **p))
+    if server is None:
+        assert sim_factory is not None, "未给 server 时必须给 sim_factory"
 
-    server = SkillServer(runtime_factory)
+        def runtime_factory() -> VLASkillRuntime:
+            sim, policy, shield = sim_factory()
+            return VLASkillRuntime(policy, shield, sim, contract=contract,
+                                   emit_fn=lambda et, **p: log.emit("vla_skill", et, **p))
+
+        server = SkillServer(runtime_factory)
 
     async def execute_vla_skill(p: ExecuteVLASkillIn) -> dict:
         call_n["i"] += 1

@@ -57,11 +57,18 @@ VLA 是挂在编排层下面的**一类 learned skill**,不是整个系统。它
   - ✅ horizon / freshness 语义:[`policy_contract.py`](policy_contract.py) 钉死 action/execution
     horizon 与**逐动作**新鲜度(交付预算 vs 执行预算分开)。
   - ✅ ROS 2 `ExecuteVLASkill` Action:[`ros2/`](ros2/),容器内 colcon 构建 + 四场景 smoke 实测通过。
+  - ✅ **registry 经 ROS 驱动远端 skill**:[`ros2/ros_skill_server.py`](ros2/ros_skill_server.py)
+    把 SkillServer 接口实现在 ActionClient 上,`register_vla_skill(registry, server=RosSkillServer(...))`
+    即让同一 registry 门禁路径经 ROS 2 驱动远端 skill(传输可换、契约不变)。验证分两半:
+    RosSkillServer 的 ROS 行为由容器 smoke 覆盖([`smoke_ros_skill_server.py`](ros2/smoke_ros_skill_server.py):
+    goal/feedback/cancel/result + block_grasped 回读 + 单在飞),registry→server 的 plumbing 由宿主
+    venv 单测覆盖 —— 合起来即"registry 经 ROS 驱动"。**边界**:单进程内同时跑 registry+ROS 需容器里有
+    pydantic(离线不可 pip),故未做单进程端到端;两半各自实测。
 - **仍然成立的边界(**不冒充已解决**)**:
   - `SafeAction` 的令牌加固只关掉了"一行 `import` 就能伪造"这个洞(令牌改每 shield 实例私有);
     同进程 Python **仍不存在不可绕过的边界** —— 这是**类型级约定**,不是安全隔离,真正不可绕需**进程隔离**。
-  - 宿主 registry 的 `execute_vla_skill` 接的仍是 **in-process** `SkillServer`;切到 ROS 2 ActionClient
-    是 adapter 层的后续接线。
+  - 宿主 registry 默认接 **in-process** `SkillServer`;传 `server=RosSkillServer(...)` 即切到 ROS 2
+    ActionClient(见上,容器实测)。
   - **skill 执行期间不推进虚拟世界时钟**(mock 世界建模导航、无操作能耗模型)⇒ 操作过程中电量不衰减、
     故障注入不触发、低电量抢占不会发生。这是 mock 语义边界,不是真实机器人行为。
 
