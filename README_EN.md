@@ -13,6 +13,8 @@ This repository focuses on the control layer around a robot-like agent: task pla
 > **First time here?** Start with the [terminology & codename cheat-sheet (docs/GLOSSARY.md)](docs/GLOSSARY.md) — one page covering mock⇄real, nav2_loopback_sim, the topology codenames, and the system layers that the other docs use liberally.
 >
 > **Want the positioning (and how VLA fits)?** Read [docs/POSITIONING.md](docs/POSITIONING.md) — this is a task-level orchestration + safety runtime; VLA is a future learned *skill* that hangs *under* it. See also the [Recovery Ownership Matrix (docs/RECOVERY_OWNERSHIP.md)](docs/RECOVERY_OWNERSHIP.md) — which layer owns which recovery, grounded in a Phase C empirical finding.
+>
+> **Just want to check the numbers are real?** Read the [audit tour (VERIFY.md)](VERIFY.md) — a 10-minute, claim-by-claim checklist: each headline claim with a command you can run yourself, the expected output, and where the evidence lives (prereg committed before results, byte-identical 90-run reproduction, the adversarial×ablation controlled experiment behind "safety from the deterministic layer", the independent post-check vetoing a false grasp, …).
 
 **Phase B (done):** swapping in one adapter connects this **same LangGraph orchestration graph** to **real ROS 2 Nav2** (Jazzy + nav2_loopback_sim, in a container) with zero orchestration-code changes. Faults are injected via a keepout costmap filter; recovery comes from the deterministic kernel's lookup table — mock ⇄ real Nav2 is interchangeable, verified 1:1 against the real stack. Measured runs and reproduction: [phase_b/FINDINGS.md](phase_b/FINDINGS.md).
 
@@ -32,6 +34,7 @@ This repository focuses on the control layer around a robot-like agent: task pla
 
 | Artifact | Location |
 |---|---|
+| **Audit tour: verify every headline claim in 10 minutes (command + expected + evidence)** | [VERIFY.md](VERIFY.md) |
 | **Terminology & codename cheat-sheet (read this first)** | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 | **Positioning + how VLA fits + Recovery Ownership Matrix** | [docs/POSITIONING.md](docs/POSITIONING.md), [docs/RECOVERY_OWNERSHIP.md](docs/RECOVERY_OWNERSHIP.md) |
 | Demo recording, about 4 minutes, with bilingual subtitles | [docs/recording/demo.mp4](docs/recording/demo.mp4) + [demo.srt](docs/recording/demo.srt) |
@@ -48,6 +51,8 @@ This repository focuses on the control layer around a robot-like agent: task pla
 | Phase B: same LangGraph graph driving real Nav2 through a fault-recovery mission | [phase_b/run_real_mission.py](phase_b/run_real_mission.py) + [real_mission_events.jsonl](phase_b/real_mission_events.jsonl) |
 | Phase B: Day-4 real-integration POV demo (3-min narrated bilingual) | [docs/recording/day4_demo.mp4](docs/recording/day4_demo.mp4) |
 | **Phase C**: reduced real-Nav2 eval (mock⇄real comparison: 4 conditions × repeats, same terminal state) | [phase_c/PHASE_C_RESULTS.md](phase_c/PHASE_C_RESULTS.md) + [phase_c/run_real_eval.py](phase_c/run_real_eval.py) |
+| **Phase D**: composite-mission demo (~3-min narrated bilingual): recovery repertoire → navigate → VLA grasp → **independent post-check vetoes a false grasp** → dock | [docs/recording/phase_d_demo.mp4](docs/recording/phase_d_demo.mp4) + [.srt](docs/recording/phase_d_demo.srt); reproducible pipeline [scripts/record_phase_d_demo.py](scripts/record_phase_d_demo.py) |
+| **Phase D**: composite missions are explorable interactively in the replay viewer (the "Phase D composite" dropdown group) | [viewer/index.html](viewer/index.html) + [viewer/serve.py](viewer/serve.py) |
 
 ## Quick Start
 
