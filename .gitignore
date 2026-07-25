@@ -12,3 +12,4 @@ povgen/frames*/
 povgen/_*.png
 # 飞轮原料(可由 mine_failures.py 复现;非确定;SUMMARY.md 入库作快照)
 flywheel/failure_dataset.jsonl
+docs/recording/_build/

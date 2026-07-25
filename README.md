@@ -40,6 +40,8 @@
 | Phase B:同一 LangGraph 图驱动真实 Nav2 跑故障恢复任务 | [phase_b/run_real_mission.py](phase_b/run_real_mission.py) + [real_mission_events.jsonl](phase_b/real_mission_events.jsonl) |
 | Phase B:Day-4 真实集成 POV 演示(3 分钟中英配音) | [docs/recording/day4_demo.mp4](docs/recording/day4_demo.mp4) |
 | **Phase C**:真实 Nav2 缩减评测(mock⇄real 对比:4 条件 × 重复,同终态) | [phase_c/PHASE_C_RESULTS.md](phase_c/PHASE_C_RESULTS.md) + [phase_c/run_real_eval.py](phase_c/run_real_eval.py) |
+| **Phase D**:复合任务演示录屏(约 3 分钟中英配音):恢复武器库 → 导航→VLA 抓取→**独立后置校验否决假抓取**→归坞 | [docs/recording/phase_d_demo.mp4](docs/recording/phase_d_demo.mp4) + [.srt](docs/recording/phase_d_demo.srt);可复现脚本 [scripts/record_phase_d_demo.py](scripts/record_phase_d_demo.py) |
+| **Phase D**:复合任务可在回放 viewer 里交互查看(下拉框「Phase D 复合任务」组) | [viewer/index.html](viewer/index.html) + [viewer/serve.py](viewer/serve.py) |
 
 媒体生成脚本使用系统 Python：
 
@@ -47,6 +49,7 @@
 python scripts\capture_viewer.py
 python scripts\capture_terminal.py
 python scripts\recording\build_video.py --all
+python scripts\record_phase_d_demo.py all   # Phase D 复合任务演示录屏(viewer 回放 + 配音 + 双语字幕)
 ```
 
 它们需要 Playwright、edge-tts、Pillow，以及 `PATH` 中的 `ffmpeg`。项目 venv 保持精简，只放运行和测试需要的依赖。

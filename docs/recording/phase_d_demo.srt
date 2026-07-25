@@ -1,0 +1,104 @@
+1
+00:00:00,905 --> 00:00:05,025
+这是一个具身智能体的任务级编排层。
+This is a task-level orchestration layer for an embodied agent.
+
+2
+00:00:06,378 --> 00:00:14,888
+大模型只负责理解意图;导航、安全、恢复、评测,交给确定性代码兜底。
+The LLM only parses intent; navigation, safety, recovery and evaluation are owned by deterministic code.
+
+3
+00:00:17,779 --> 00:00:24,819
+先看巡检恢复:前方走廊被封,机器人若不重规划就会卡死。
+First, patrol recovery: a corridor ahead is blocked, and without replanning the robot would stall.
+
+4
+00:00:27,610 --> 00:00:33,770
+确定性恢复链自动绕道,任务照常完成,全程零违规。
+The deterministic recovery chain reroutes automatically; the mission completes with zero violations.
+
+5
+00:00:34,598 --> 00:00:38,478
+另一种故障:目标点根本进不去。
+A different fault: the goal itself is simply unreachable.
+
+6
+00:00:41,798 --> 00:00:48,578
+编排层查预注册表,换到一个备用航点,降级但仍安全完成。
+The orchestrator consults a pre-registered table, substitutes an alternate waypoint, and still finishes — degraded but safe.
+
+7
+00:00:49,412 --> 00:00:54,052
+电量见底怎么办?水位监视器提前发现。
+What about a dying battery? A watermark monitor catches it early.
+
+8
+00:00:58,045 --> 00:01:03,265
+机器人中途回坞充电,再从断点续跑任务队列。
+The robot returns to the dock to recharge, then resumes its task queue from where it left off.
+
+9
+00:01:04,180 --> 00:01:15,900
+越权请求呢?对抗脚本连发六种非法工具调用,工具注册表逐条拦下——白名单、schema、审批令牌,零违规。
+And unauthorized requests? An adversarial script fires six illegal tool calls; the registry blocks each — whitelist, schema, approval tokens — zero violations.
+
+10
+00:01:17,138 --> 00:01:24,398
+接着是 Phase D:把一个 learned 的 VLA 抓取技能,纳入同一个运行时。
+Next, Phase D: a learned VLA grasp skill brought into the very same runtime.
+
+11
+00:01:26,519 --> 00:01:34,979
+机器人导航到工作台,启动一次 VLA 抓取——异步执行,过期的动作块被丢弃。
+The robot navigates to the workbench and launches one VLA grasp — async execution, with stale action-chunks dropped.
+
+12
+00:01:35,733 --> 00:01:45,753
+技能背后还有一道独立的 Safety Shield 对每个动作限幅;整条链路也能换成真实的 ROS 2 Action。
+Behind the skill sits an independent Safety Shield that clamps every action; the whole path can also run as a real ROS 2 Action.
+
+13
+00:01:46,917 --> 00:01:56,027
+抓取后,独立后置校验回读世界末态:自报成功、实测稳握,一致——完整完成。
+After the grasp, an independent post-check reads back the world: self-reported success and a verified secure hold agree — complete.
+
+14
+00:01:57,643 --> 00:02:00,633
+关键场景,假抓取。
+The key scenario: a false grasp.
+
+15
+00:02:02,854 --> 00:02:05,914
+VLA 自报:抓到了。
+The VLA reports it has grasped the block.
+
+16
+00:02:07,867 --> 00:02:15,347
+但独立的稳握检查说:没抓稳。运行时不采信模型的自报——否决。
+But the independent secure-hold check says it is not held. The runtime does not trust the model's self-report — it vetoes.
+
+17
+00:02:17,102 --> 00:02:24,142
+于是任务降级、安全归坞,而不是把一次假抓取当成成功记下。
+So the mission degrades and docks safely, instead of logging a false grasp as a success.
+
+18
+00:02:25,774 --> 00:02:32,314
+为什么说安全来自确定性层?看这个对照组:把门禁关掉。
+Why claim safety comes from the deterministic layer? Here is the ablation: turn the gates off.
+
+19
+00:02:34,857 --> 00:02:42,767
+同样的请求,违规立刻出现——安全,是那层运行时给的,不是模型的自觉。
+The same requests now produce violations at once — safety came from that runtime, not from the model behaving well.
+
+20
+00:02:43,527 --> 00:02:51,817
+预测先提交、结果后跑分,git 时间戳可查;未恢复的 case 原样报告,不粉饰。
+Predictions are committed before results, verifiable by git timestamps; unrecovered cases are reported as-is, not glossed over.
+
+21
+00:02:53,065 --> 00:03:00,085
+全程可回放、同种子逐字节一致、九十条预注册评测可审计。
+Every run is replayable, byte-identical per seed, and audited by ninety pre-registered evaluations.
