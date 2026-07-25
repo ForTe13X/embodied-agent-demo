@@ -13,6 +13,8 @@
 > **第一次看这个仓库？** 先读 [术语与代号速查 docs/GLOSSARY.md](docs/GLOSSARY.md) —— 一页讲清 mock⇄real、nav2_loopback_sim、拓扑代号、系统分层等反复出现的名词，读别的文档时回来查即可。
 >
 > **想搞清这个项目的定位(以及和 VLA 的关系)?** 读 [docs/POSITIONING.md](docs/POSITIONING.md) —— 这是一个"任务级编排 + 安全运行时",VLA 是未来挂在它下面的一类 learned skill;附[恢复职责矩阵 docs/RECOVERY_OWNERSHIP.md](docs/RECOVERY_OWNERSHIP.md)(哪一层负责哪种恢复,由 Phase C 实测撞出)。
+>
+> **只想快速核对"数字是不是真的"?** 读 [审计导览 VERIFY.md](VERIFY.md) —— 十分钟逐条:每个头号声明配一条能自己跑的命令 + 预期结果 + 证据在哪(prereg 早于结果、90-run 逐字节可复现、安全来自确定性层的对照实验、独立后置校验否决假抓取……)。
 
 **Phase B（已跑通）**：换一个 adapter，把这套**同一个 LangGraph 编排图**接到**真实 ROS 2 Nav2**（Jazzy + nav2_loopback_sim，容器内），编排代码一行未改。故障用 keepout 代价地图滤镜注入，恢复由确定性内核查表——mock ⇄ 真实 Nav2 可换，是在真机栈上核对通过的事实。全过程实测与复现见 [phase_b/FINDINGS.md](phase_b/FINDINGS.md)。
 
@@ -24,6 +26,7 @@
 
 | 内容 | 位置 |
 |---|---|
+| **审计导览:10 分钟逐条核对每个声明(命令+预期+证据)** | [VERIFY.md](VERIFY.md) |
 | **术语与代号速查(新读者先读)** | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 | **项目定位 + 与 VLA 的关系 + 恢复职责矩阵** | [docs/POSITIONING.md](docs/POSITIONING.md), [docs/RECOVERY_OWNERSHIP.md](docs/RECOVERY_OWNERSHIP.md) |
 | 约 4 分钟演示录屏，含中英字幕 | [docs/recording/demo.mp4](docs/recording/demo.mp4) + [demo.srt](docs/recording/demo.srt) |
