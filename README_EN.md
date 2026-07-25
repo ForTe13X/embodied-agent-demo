@@ -22,6 +22,12 @@ This repository focuses on the control layer around a robot-like agent: task pla
 
 **Phase C (done):** we re-ran the pre-registered fault-injection eval on the real ROS 2 / Nav2 software stack (still nav2_loopback_sim — no physical robot, no Gazebo physics). On the conditions that carry over, the real Nav2 stack and the mock reach the exact same final outcome. See [phase_c/PHASE_C_RESULTS.md](phase_c/PHASE_C_RESULTS.md).
 
+**Phase D (simulation):** a learned VLA grasp skill is brought into the same runtime, and its self-reported result is **independently verified**.
+
+![Phase D excerpt: in a composite mission the VLA grasp skill reports success, but an independent secure-hold post-check finds the block is not held; the runtime vetoes the self-report and degrades to a safe dock — safety comes from the deterministic runtime beneath the model, not the model's own good behavior](docs/recording/phase_d_demo.gif)
+
+*15-second excerpt (the moment a false grasp is vetoed by the independent post-check); full 3-minute narrated bilingual version: [docs/recording/phase_d_demo.mp4](docs/recording/phase_d_demo.mp4); also explorable interactively in the replay viewer (the "Phase D composite" group in the dropdown).*
+
 ## Included Artifacts
 
 | Artifact | Location |
