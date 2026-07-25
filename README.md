@@ -22,6 +22,12 @@
 
 *13 秒节选(一次真实任务里故障恢复的瞬间);完整 3 分钟中英配音版见 [docs/recording/day4_demo.mp4](docs/recording/day4_demo.mp4)。*
 
+**Phase D（纯仿真）**:把一个 learned 的 VLA 抓取技能纳入同一个运行时,并**独立校验它的自报结果**。
+
+![Phase D 节选:复合任务里 VLA 抓取技能自报「成功」,但独立的稳握后置校验判「没抓住」,运行时否决自报、降级归坞——安全不靠模型自觉,靠模型之下那层确定性运行时](docs/recording/phase_d_demo.gif)
+
+*15 秒节选(Phase D「假抓取被独立后置校验否决」的瞬间);完整 3 分钟中英配音版见 [docs/recording/phase_d_demo.mp4](docs/recording/phase_d_demo.mp4);也可在回放 viewer 里交互查看(下拉框「Phase D 复合任务」)。*
+
 ## 包含内容
 
 | 内容 | 位置 |
