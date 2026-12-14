@@ -13,3 +13,10 @@ povgen/_*.png
 # 飞轮原料(可由 mine_failures.py 复现;非确定;SUMMARY.md 入库作快照)
 flywheel/failure_dataset.jsonl
 docs/recording/_build/
+docs/recording/_aegis_frames/
+# AEGIS-EMBODIED v2 Rust build & intermediate scratch
+aegis_v2/target/
+aegis_v2/renders/
+aegis_v2/runs/
+*.exe
+*.pdb

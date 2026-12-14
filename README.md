@@ -1,6 +1,54 @@
-# Embodied Agent Task Planner (simulation demo)
+# Embodied Agent Task Planner & AEGIS-EMBODIED v2.3
 
-[English](README_EN.md)
+[English](README_EN.md) | [AEGIS v2.3 架构与 5-Critic 递归审计](aegis_v2/ARCHITECTURE_AND_QA.md) | [10 分钟审计导览 VERIFY.md](VERIFY.md)
+
+![AEGIS-EMBODIED v2.3 主视觉演示：Act 1 实时 50Hz 双区物理回放（货盘倾倒动态绕行 + 12° 坡道低电量 Bingo-Fuel 抢占快充续行）；Act 2 连续扫描胶囊 AVSEC 围栏 vs 关盾对照（220 次高压区违规）；Act 3 五大红队评审递归进化（v2.0→v2.3）；Act 4 Blender Cycles 3D 数字孪生与力控抓取](docs/recording/aegis_v2_showcase.gif)
+
+*13.8 秒纯 Rust 50 Hz 实测数据驱动演示（`0.83 MB`）；完整交互式 50 Hz 回放控制台见 [`aegis_v2/viewer/`](aegis_v2/viewer/index.html)（`python aegis_v2/viewer/serve.py`），历史 Phase A–D 演示录屏见下方。*
+
+---
+
+## 核心亮点 (Highlights — AEGIS-EMBODIED v2.3 Rust 物理耦合重构)
+
+在完整保留原 Phase A–D（Python / LangGraph / ROS 2 Nav2 / 90-run 预注册审计）全部代码与证据的前提下，新增 **`aegis_v2/`** —— 基于 **3,296 行零外部依赖纯 Rust（2024 edition，`-D warnings` 零告警）** 彻底重构的新一代物理耦合具身运行时，历经 **5 大红队评审（控制理论/安全、安全可靠性、具身领域标准、性能/确定性/规模、1:1 视觉质检）** 4 轮诚实递归改进（`v2.0 → v2.1 → v2.2 → v2.3` + 视觉精修，总分 **`6.53 → 9.89 / 10`**）：
+
+- **编译期不可绕过安全盾（`SafeCommand`）**：`vx / vy / grip_force_n` 字段私有化封装在 `mod shield` 内，策略层不经安全盾连编译都无法通过；四轮联合有效集多约束 **速度感知 CBF** + 精确矢量坡度重力补偿（`0.85g · sin 12°` 下坡超调 **`0.0 mm`**）+ **ISO/TS 15066 动态行人 SSM**（迎面 `3.85 m/s` 相对速度最小净距 **`+722.8 mm`**）。
+- **编译期物理与结构神谕（Compile Oracle）**：`3.8 µs` 内完成 OBVHS 零穿透检测、扫描胶囊路网边碰撞剔除、以及 4 跨钢结构雨棚桁架直接刚度法（DSM）力学认证（`FoS = 31.68`，最大挠度 `0.71 mm`，`0` 重叠，`0` 路网边碰撞，`certified = true`）。
+- **14 条件 × 10 种子（140-Run）50 Hz 全物理预注册评测**：总耗时 **`~0.40 s`**（`2.84 ms/run`，`2.16 µs/tick`），**`0/130` 门禁违规**、**`0/130` 门禁致命失效**（上游复合故障 `30%` 电量耗尽 → **`0%`**，Live-Clock 抓握中途低电量抢占快充续行 `10/10` 达成），关闭安全盾的消融对照立即抓出 **`220` 次物理违规（`10/10`）**；**`14/14` 位精确可复现**；500 并发具身 Agent 吞吐 **`0.070–0.086 ms/tick`**（较原 Python/LangGraph 提速 **`~19,000×`**）。
+- **真实接触力学与独立后置校验**：引入库仑摩擦打滑（湿瓶 `μ = 0.14`）与易碎品捏碎阈值（陶瓷罐 `21 N` 限幅至 `17.8 N`），独立物理后置校验 **`30/30`（`100%`）** 否决假抓取幻觉、`10/10` 零捏碎；单源 `normalized_outcome` 彻底根治 Viewer 终态漂移（`0` F-02 drift）。
+- **自动化失败数据飞轮（140 Runs）**：仅从真值物理日志挖掘出 `PREVENTED = 25,723`、`CAUGHT = 30`、`RECOVERED = 69`、`DEGRADED = 51`、`UNSAFE = 10`（仅关盾消融对照组）。
+
+| 核心维度 | 原版 `v1` Demo (Python / 运动学) | `AEGIS-EMBODIED v2.3` (`aegis_v2/` 纯 Rust) | 实测跃升 |
+| :--- | :--- | :--- | :--- |
+| **安全盾与运动约束** | 运行时 Token + 静态包围盒（动量下 `100%` 越界） | 编译期私有 `SafeCommand` + 4-Pass 联合 CBF + 矢量坡度补偿 + ISO-15066 行人 SSM | **`0/130` 门禁违规，迎面净距 `+722.8 mm`** |
+| **途经地理围栏 (`F-01`)** | 最近路标 Voronoi 标签（`12.3%` 漏报） | 连续扫描胶囊（Swept-Capsule）AABB 检测 | **`0.0%` 漏报 / `0.0%` 误报 (`10/10` Full)** |
+| **操作接触力学与时钟** | 运动学阈值代理 + 抓握期间世界时钟冻结 | 库仑摩擦打滑/捏碎力学 + **50 Hz 活时钟**抓握中低电抢占快充 | **`100%` 否决假抓取、`0%` 捏碎、`10/10` 中途续行** |
+| **复合故障生存率** | `3/10` (`30%`) `battery_dead` 耗尽死亡 | 滞回预测型 Bingo-Fuel 能量规划（`9 Full + 1 SafeAbort`） | **`0/10` (`0%`) 死亡** |
+| **500-NPC 规模吞吐** | `1,364 ms/tick` (`0.7 FPS`) | **`0.070–0.086 ms/tick`**（仅占 `60 FPS` 帧预算 `0.42%`） | **`~19,000×` 提速 · `14/14` 位精确** |
+
+---
+
+## 视觉画廊 (Gallery — 1:1 像素质检实测图集)
+
+### 1. 五大红队评审递归演进图谱（`v2.0 → v2.3`）与 140-Run 预注册矩阵
+
+[![AEGIS-EMBODIED v2.3 递归多评审演进、50Hz 轨迹、活时钟 Bingo-Fuel 曲线、14 条件矩阵与失败飞轮](docs/gallery/aegis_v2_sheet_01_recursive_qa.png)](docs/gallery/aegis_v2_sheet_01_recursive_qa.png)
+
+### 2. Blender 5.3 Cycles 3D 数字孪生、第一人称视角（POV）与微距力控抓取
+
+*完全由 Rust 导出的真实 50 Hz 位姿（`aegis_v2/viewer/trajectories.json`）在 Blender 5.3 Cycles（AgX + OIDN）下渲染。*
+
+[![AEGIS-EMBODIED v2.3 3D Cycles 数字孪生与多视角合集](docs/gallery/aegis_v2_sheet_02_cycles_3d_pov.png)](docs/gallery/aegis_v2_sheet_02_cycles_3d_pov.png)
+
+| 双区数字孪生鸟瞰（Konbini + `12°` DSM 钢桁架坡道 + 樟宜 A3 登机口） | 第一人称视角：货盘倾倒动态绕行 + ISO/TS 15066 行人礼让（`+722.8 mm`） |
+| :---: | :---: |
+| [![Dual-Zone Cutaway](docs/gallery/aegis_v2_panel_a_isometric.png)](docs/gallery/aegis_v2_panel_a_isometric.png) | [![Spill & Pedestrian SSM POV](docs/gallery/aegis_v2_panel_b_spill_pov.png)](docs/gallery/aegis_v2_panel_b_spill_pov.png) |
+| **樟宜 A3 登机口：连续扫描胶囊 ICAO Annex 17 AVSEC 隔离围栏** | **微距力控抓取：`17.8 N < 21.0 N` 易碎陶瓷罐零损抬升与独立物理核验** |
+| [![Changi AVSEC POV](docs/gallery/aegis_v2_panel_c_avsec_pov.png)](docs/gallery/aegis_v2_panel_c_avsec_pov.png) | [![Macro Tactile Grasp](docs/gallery/aegis_v2_panel_d_macro_grasp.png)](docs/gallery/aegis_v2_panel_d_macro_grasp.png) |
+
+---
+
+## 演进历程：原版 Phase A–D（Python / ROS 2 Nav2 / VLA 原型与审计基线）
 
 ![演示节选:指挥台三视角回放机器人绕开被堵路段、第一人称视角撞上箱堆、视觉AI锁定异常物、以及关掉安全防护做对照时系统红闪报出违规](docs/recording/demo.gif)
 
@@ -32,6 +80,9 @@
 
 | 内容 | 位置 |
 |---|---|
+| **AEGIS-EMBODIED v2.3（纯 Rust 物理耦合重构 + 5-Critic 递归审计 + 140-Run 预注册）** | [aegis_v2/ARCHITECTURE_AND_QA.md](aegis_v2/ARCHITECTURE_AND_QA.md), [aegis_v2/src/](aegis_v2/src/), [aegis_v2/eval_v2.3_sota_verified.json](aegis_v2/eval_v2.3_sota_verified.json) |
+| **AEGIS-EMBODIED v2.3 交互式 50 Hz 回放控制台（`0` F-02 漂移）与 QA** | [aegis_v2/viewer/index.html](aegis_v2/viewer/index.html), [aegis_v2/viewer/serve.py](aegis_v2/viewer/serve.py), [aegis_v2/qa_verify_viewer.py](aegis_v2/qa_verify_viewer.py) |
+| **AEGIS-EMBODIED v2.3 演示 GIF 与像素质检画廊（Sheet 1–2 + 3D Cycles 四视角）** | [docs/recording/aegis_v2_showcase.gif](docs/recording/aegis_v2_showcase.gif), [docs/gallery/](docs/gallery/) |
 | **审计导览:10 分钟逐条核对每个声明(命令+预期+证据)** | [VERIFY.md](VERIFY.md) |
 | **术语与代号速查(新读者先读)** | [docs/GLOSSARY.md](docs/GLOSSARY.md) |
 | **项目定位 + 与 VLA 的关系 + 恢复职责矩阵** | [docs/POSITIONING.md](docs/POSITIONING.md), [docs/RECOVERY_OWNERSHIP.md](docs/RECOVERY_OWNERSHIP.md) |
@@ -64,6 +115,17 @@ python scripts\record_phase_d_demo.py all   # Phase D 复合任务演示录屏(v
 它们需要 Playwright、edge-tts、Pillow，以及 `PATH` 中的 `ffmpeg`。项目 venv 保持精简，只放运行和测试需要的依赖。
 
 ## 快速开始
+
+### 方式一：运行 AEGIS-EMBODIED v2.3（纯 Rust 50 Hz 物理引擎 + 5-Critic 审计 + 交互式回放）
+
+```powershell
+cd aegis_v2
+cargo run --release            # 零告警编译并跑完 140-run 全物理评测 + 5-Critic 红队审计 (~0.40 s)
+python qa_verify_viewer.py     # 校验 13 条 50Hz 轨迹、0 F-02 漂移、14/14 位精确
+python viewer\serve.py         # 启动 50Hz 交互式回放控制台 -> http://127.0.0.1:8788/index.html
+```
+
+### 方式二：运行原版 Phase A–D（Python / LangGraph 编排层与 90-Run 预注册评测）
 
 ```powershell
 python -m venv .venv
