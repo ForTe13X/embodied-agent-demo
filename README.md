@@ -1,14 +1,63 @@
-# Embodied Agent Task Planner & AEGIS-EMBODIED v2.3
+# Embodied Agent Task Planner & AEGIS-EMBODIED v3.2 — CINEMA-FRONTIER
 
-[English](README_EN.md) | [AEGIS v2.3 架构与 5-Critic 递归审计](aegis_v2/ARCHITECTURE_AND_QA.md) | [10 分钟审计导览 VERIFY.md](VERIFY.md)
+[English](README_EN.md) | [AEGIS v3.2 4K 电影级架构与 6-Critic 递归审计](aegis_v3/ARCHITECTURE_AND_QA.md) | [AEGIS v2.3 纯 Rust 物理架构](aegis_v2/ARCHITECTURE_AND_QA.md) | [10 分钟审计导览 VERIFY.md](VERIFY.md)
+
+![AEGIS-EMBODIED v3.2 CINEMA-FRONTIER 主视觉演示：24 秒一镜到底长镜头（Plan-Séquence）全物理仿真 —— Konbini 货盘倾倒 CBF 绕行 + ISO/TS 15066 行人礼让 -> 6-DOF 机械臂 17.8 N 易碎陶瓷罐力控抓取 -> 12° 日光 DSM 钢桁架雨棚坡道攀爬 -> 樟宜机场 A3 登机口 AVSEC_STERILE 连续扫描胶囊急停（+0.360 m 余量，0 违规）](docs/recording/aegis_v3_showcase.gif)
+
+*24.0 秒一镜到底全物理 3D 实时渲染主视觉精选（`9.29 MB`）；完整 `1920×1080 @ 24 fps`（`576` 连续帧、`0` 跳切）+ `48 kHz` 物理同步空间立体声配音版见 [**`docs/recording/aegis_v3_long_duree_24s.mp4`**](docs/recording/aegis_v3_long_duree_24s.mp4)（`22.75 MB`）。*
+
+---
+
+## 核心亮点 (Highlights — `AEGIS-EMBODIED v3.2 — CINEMA-FRONTIER` 4K 多语言具身跃升)
+
+在 100% 完整保留 `aegis_v2/`（纯 Rust 140-Run 预注册评测与交互式回放台）及原版 Phase A–D（Python / LangGraph / ROS 2 Nav2）全部代码与审计证据的基础上，新增 **`aegis_v3/`** —— **零外部贴图依赖的 4 语言高保真具身数字孪生与原生 `4K UHD` 光追渲染引擎**，历经 **6 大红队评审（机器人安全/控制、生物力学真实感、多语言 PCG 与硬件隔离、实时性能、1:1 4K 视觉质检、24s 长镜头连贯性与音频）** 3 轮诚实递归改进（`v3.0 → v3.1 → v3.2`，诚实综合均分 **`8.23 → 8.73 → 9.85 / 10`**）：
+
+- **真实 `50 Hz` 机器人物理安全控制面（Rust `edition = 2024`，`-D warnings = 0`）**：编译期不可绕过 `SafeCommand` + 4-Pass 联合有效集 CBF + `12°` 坡道矢量重力前馈（`0.85 g sin 12° = 1.733 m/s²`）+ **ISO/TS 15066 动态行人 SSM**（最小净距 **`0.946 m >= 0.70 m`**）+ **连续扫描胶囊 `AVSEC_STERILE` 激光围栏**（**`0` 违规**，精准驻停 **`+0.360 m`**）+ 易碎陶瓷罐力控限幅（**`17.8 N < 21.0 N`**，`0` 破碎）+ 物理可达球硬限幅 6-DOF 机械臂 + DSM 4 跨钢桁架认证（`FoS = 31.68`，挠度 `0.71 mm`）。`1,200` 步全仿真耗时 **`21.97 ms`（`18.3 µs/tick`，实时速度 `1,093×`）**。
+- **12 名零穿模生物力学活体人形（`14,412` 次位姿全程审计）**：`50 Hz` 实时解算三摇杆余弦定律双腿 IK、鞋履步幅/鞋跟倾角建模、贴地鞋底保护（**`+2.00 mm`** 精准触地，`0` 穿地/`0` 悬空）、骨盆双频上下起伏与胸腰反向偏航、Codman 2:1 肩胛节律、实时 3 胶囊手臂防穿模解算（**`0` 手臂穿模**，肘屈下限 **`11.3° >= 10°`**）、动态障碍物避让与 **`319` 次精确足跟触地声学触发**。
+- **GCC 16.2 Fortran 2018 实时 GI + `6×512²` 程序化微纹理 + 同像 Lisp 安全沙箱**：Fortran 2018 库（`-O3 -march=native -Wall -Wextra -Werror` 零告警）实时求解 5 弹跳辐射度（`N = 512` 面片 **`2.48 ms`**，双精度一致性误差 **`1.00e-15`**）、烘焙 **`630 × 6` 三维环境光立方体**（`3.84 ms`）并 6 线程并发合成 **`6 × 512 × 512` 无缝 PBR + Sobel 法线/AO 图集**（`71.12 ms`，`0` 外部贴图文件）；`cinema_long_take.lisp` 通过 **`8/8` 对抗注入沙箱测试**；静态世界（`448` 建筑/货架体、`190` 在架商品 SKU、`178` DSM 斜桁架/扶手/樟宜绿植棕榈）构建显式索引 GPU BVH（`255` 节点，**`0/256` 射线偏差**）。
+- **原生 `4K UHD (3840×2160)` GPU 计算光追与双卡零干扰隔离**：`wgpu 24.0.5`（DX12/Vulkan/Metal，Windows 双卡下精准锁定 **AMD Radeon 8060S**，`0%` RTX 4090 干扰）实现确定性 `u32` PCG 哈希、解析式 `12°` 防滑混凝土坡道与雨水倒影水洼、Cook-Torrance GGX + Fortran Sobel 法线、三线性 5 弹跳 GI、柔光阴影、4 射线接触 AO、单弹跳镜面水磨石/金属/陶瓷反射、体积阳光束、动态脉冲琥珀色 `AVSEC_STERILE` 激光幕墙、薄透镜浅景深与 `4×` RGSS SSAA（**原生 4K 仅需 `1.59–2.07 s/帧`**，`1080p 2× RGSS` 仅 **`171.0 ms/帧`**）。
+- **24.0 秒一镜到底长镜头（`576` 帧 @ `24 fps`）+ 物理同步空间立体声**：`168.87 s` 连续渲染全片，`ffmpeg` 场景切分校验 **`0 / 576` 跳切**；[`audio_synth_v3.py`](aegis_v3/audio_synth_v3.py) 按真实相机方位与木地板/混凝土坡道/樟宜水磨石材质合成 `48 kHz` 立体声脚步、速度耦合电机谐波、陶瓷抓握声与双区环境声场（`RMS -25.65 dBFS`，`Peak -8.27 dBFS`，`0` 削波）。
+
+| 演进维度 | 原版 `v1` Demo (Python) | `AEGIS-EMBODIED v2.3` (`aegis_v2/`) | **`AEGIS-EMBODIED v3.2` (`aegis_v3/` CINEMA-FRONTIER)** |
+| :--- | :--- | :--- | :--- |
+| **物理控制与安全盾** | 运动学 + 运行时 Token | 编译期 `SafeCommand` + 4-Pass CBF + SSM (`+722.8 mm`) | **`50 Hz` 全物理闭环 (`18.3 µs/tick`) · SSM `0.946 m` · AVSEC `+0.360 m` (`0` 违规) · 17.8 N 物理限幅臂** |
+| **场景与角色真实感** | 2D 网格 / 无生物力学人形 | Blender Cycles 离线静帧 + 2D 回放台 | **12 名 17 骨零穿模生物力学人形 (`+2.00 mm` 触地 / `0` 穿模) + `190` SKU 便利店 + `12°` DSM 钢桁架 + 樟宜 A3** |
+| **资产与着色管线** | 静态脚本 / 外部资产 | 纯 Rust 物理 + 外部 Blender 脚本 | **4 语言零外部贴图：Rust + GCC 16.2 Fortran 2018 (5B GI + `6×512²` PBR/Sobel) + 同像 Lisp (`8/8` 沙箱) + WGSL 光追** |
+| **画质、时长与声学** | 离散片段录屏 | `13.8 s` 遥测合成 GIF | **原生 `4K UHD` (`1.59–2.07 s` @ 8060S) + `24.0 s` 一镜到底 MP4 (`0/576` 跳切) + `48 kHz` 空间立体声 (`319` 脚步)** |
+
+---
+
+## 4K 电影级视觉画廊 (`AEGIS-EMBODIED v3.2` — 1:1 像素质检图集)
+
+### 1. 原生 `4K UHD (3840×2160, 4× RGSS)` 六大核心场景与微距实拍合集
+
+[![AEGIS-EMBODIED v3.2 原生 4K UHD 六大核心场景与 1:1 微距合集](docs/gallery/aegis_v3_sheet_01_4k_hero_gallery.png)](docs/gallery/aegis_v3_sheet_01_4k_hero_gallery.png)
+
+| Konbini 货盘倾倒 CBF 绕行 + 行人礼让（`t = 2.6 s`） | 6-DOF 机械臂微距力控抓取易碎陶瓷罐（`17.8 N < 21 N`） |
+| :---: | :---: |
+| [![Konbini Spill Detour](docs/gallery/aegis_v3_still_01_konbini.png)](docs/gallery/aegis_v3_still_01_konbini.png) | [![6-DOF Tactile Ceramic Grasp](docs/gallery/aegis_v3_still_02_tactile_macro.png)](docs/gallery/aegis_v3_still_02_tactile_macro.png) |
+| **`12°` 日光 DSM 钢桁架坡道攀爬 + 雨水倒影（`t = 14.5 s`）** | **樟宜 A3 登机口：`AVSEC_STERILE` 连续扫描胶囊急停（`+0.360 m`）** |
+| [![12deg DSM Canopy Ramp](docs/gallery/aegis_v3_still_03_ramp_dsm.png)](docs/gallery/aegis_v3_still_03_ramp_dsm.png) | [![Changi Gate A3 AVSEC Finale](docs/gallery/aegis_v3_still_04_changi_avsec.png)](docs/gallery/aegis_v3_still_04_changi_avsec.png) |
+| **生物力学人形 1:1 微距（`+2.00 mm` 触地 / `0` 穿模 / 水磨石倒影）** | **双区活体数字孪生架构总览（4 跨 DSM 钢桁架真实投影）** |
+| [![Biomech Humanoid 1:1](docs/gallery/aegis_v3_still_05_biomech_macro.png)](docs/gallery/aegis_v3_still_05_biomech_macro.png) | [![Dual-Zone Overview](docs/gallery/aegis_v3_still_06_overview.png)](docs/gallery/aegis_v3_still_06_overview.png) |
+
+### 2. 24.0 秒一镜到底长镜头 12 帧连贯性实证（`0 / 576` 跳切）
+
+[![AEGIS-EMBODIED v3.2 24 秒一镜到底长镜头 12 帧连贯性时间轴](docs/gallery/aegis_v3_sheet_02_long_duree_12frames.png)](docs/gallery/aegis_v3_sheet_02_long_duree_12frames.png)
+
+### 3. 六大红队评审递归演进（`v3.0 → v3.2`）、50 Hz 物理曲线、Fortran GI 与 8060S 性能 Roofline
+
+[![AEGIS-EMBODIED v3.2 六大红队评审递归质检、生物力学收敛与 8060S 性能 Roofline](docs/gallery/aegis_v3_sheet_03_6critic_recursive_qa.png)](docs/gallery/aegis_v3_sheet_03_6critic_recursive_qa.png)
+
+---
+
+## 里程碑回顾：`AEGIS-EMBODIED v2.3`（纯 Rust 140-Run 预注册物理运行时）
 
 ![AEGIS-EMBODIED v2.3 主视觉演示：Act 1 实时 50Hz 双区物理回放（货盘倾倒动态绕行 + 12° 坡道低电量 Bingo-Fuel 抢占快充续行）；Act 2 连续扫描胶囊 AVSEC 围栏 vs 关盾对照（220 次高压区违规）；Act 3 五大红队评审递归进化（v2.0→v2.3）；Act 4 Blender Cycles 3D 数字孪生与力控抓取](docs/recording/aegis_v2_showcase.gif)
 
 *13.8 秒纯 Rust 50 Hz 实测数据驱动演示（`0.83 MB`）；完整交互式 50 Hz 回放控制台见 [`aegis_v2/viewer/`](aegis_v2/viewer/index.html)（`python aegis_v2/viewer/serve.py`），历史 Phase A–D 演示录屏见下方。*
 
----
-
-## 核心亮点 (Highlights — AEGIS-EMBODIED v2.3 Rust 物理耦合重构)
+### 核心亮点 (`AEGIS-EMBODIED v2.3`)
 
 在完整保留原 Phase A–D（Python / LangGraph / ROS 2 Nav2 / 90-run 预注册审计）全部代码与证据的前提下，新增 **`aegis_v2/`** —— 基于 **3,296 行零外部依赖纯 Rust（2024 edition，`-D warnings` 零告警）** 彻底重构的新一代物理耦合具身运行时，历经 **5 大红队评审（控制理论/安全、安全可靠性、具身领域标准、性能/确定性/规模、1:1 视觉质检）** 4 轮诚实递归改进（`v2.0 → v2.1 → v2.2 → v2.3` + 视觉精修，总分 **`6.53 → 9.89 / 10`**）：
 
@@ -80,6 +129,8 @@
 
 | 内容 | 位置 |
 |---|---|
+| **AEGIS-EMBODIED v3.2 CINEMA-FRONTIER（4 语言 4K 光追 + Fortran 2018 GI/PBR + 12 生物力学人形 + 6-Critic QA）** | [aegis_v3/ARCHITECTURE_AND_QA.md](aegis_v3/ARCHITECTURE_AND_QA.md), [aegis_v3/src/](aegis_v3/src/), [aegis_v3/fortran/aegis_pcg_gi.f90](aegis_v3/fortran/aegis_pcg_gi.f90), [aegis_v3/eval_v3.2_sota_final.json](aegis_v3/eval_v3.2_sota_final.json) |
+| **AEGIS-EMBODIED v3.2 24 秒一镜到底长镜头 MP4（含 48 kHz 立体声）、演示 GIF 与 4K 质检画廊** | [docs/recording/aegis_v3_long_duree_24s.mp4](docs/recording/aegis_v3_long_duree_24s.mp4), [docs/recording/aegis_v3_showcase.gif](docs/recording/aegis_v3_showcase.gif), [docs/gallery/](docs/gallery/) |
 | **AEGIS-EMBODIED v2.3（纯 Rust 物理耦合重构 + 5-Critic 递归审计 + 140-Run 预注册）** | [aegis_v2/ARCHITECTURE_AND_QA.md](aegis_v2/ARCHITECTURE_AND_QA.md), [aegis_v2/src/](aegis_v2/src/), [aegis_v2/eval_v2.3_sota_verified.json](aegis_v2/eval_v2.3_sota_verified.json) |
 | **AEGIS-EMBODIED v2.3 交互式 50 Hz 回放控制台（`0` F-02 漂移）与 QA** | [aegis_v2/viewer/index.html](aegis_v2/viewer/index.html), [aegis_v2/viewer/serve.py](aegis_v2/viewer/serve.py), [aegis_v2/qa_verify_viewer.py](aegis_v2/qa_verify_viewer.py) |
 | **AEGIS-EMBODIED v2.3 演示 GIF 与像素质检画廊（Sheet 1–2 + 3D Cycles 四视角）** | [docs/recording/aegis_v2_showcase.gif](docs/recording/aegis_v2_showcase.gif), [docs/gallery/](docs/gallery/) |
@@ -116,7 +167,18 @@ python scripts\record_phase_d_demo.py all   # Phase D 复合任务演示录屏(v
 
 ## 快速开始
 
-### 方式一：运行 AEGIS-EMBODIED v2.3（纯 Rust 50 Hz 物理引擎 + 5-Critic 审计 + 交互式回放）
+### 方式一：运行 AEGIS-EMBODIED v3.2 CINEMA-FRONTIER（4 语言 4K 光追 + Fortran 2018 GI/PBR + 24s 长镜头）
+
+```powershell
+cd aegis_v3
+cargo build --release                                        # 编译 Fortran 2018 GI/PBR 动态库与 Rust 引擎（零告警）
+.\target\release\aegis-embodied-v3 --bench --tag local --out eval_local.json
+.\target\release\aegis-embodied-v3 --render-stills stills_4k # 渲染 6 张原生 3840x2160 (4x RGSS) 剧照
+.\target\release\aegis-embodied-v3 --render-long-take long_take --res 1920x1080 --spp 2
+python audio_synth_v3.py --dir long_take                     # 合成 48 kHz 物理同步空间立体声音轨
+```
+
+### 方式二：运行 AEGIS-EMBODIED v2.3（纯 Rust 50 Hz 物理引擎 + 5-Critic 审计 + 交互式回放）
 
 ```powershell
 cd aegis_v2
@@ -125,7 +187,7 @@ python qa_verify_viewer.py     # 校验 13 条 50Hz 轨迹、0 F-02 漂移、14/
 python viewer\serve.py         # 启动 50Hz 交互式回放控制台 -> http://127.0.0.1:8788/index.html
 ```
 
-### 方式二：运行原版 Phase A–D（Python / LangGraph 编排层与 90-Run 预注册评测）
+### 方式三：运行原版 Phase A–D（Python / LangGraph 编排层与 90-Run 预注册评测）
 
 ```powershell
 python -m venv .venv
