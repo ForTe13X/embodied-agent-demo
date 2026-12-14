@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AEGIS-EMBODIED v2.3 — SOTA Physics-Coupled Replay & Telemetry Studio</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #131922; --border: #283241; --text: #e6edf3;
+    --muted: #8b949e; --green: #3fb950; --amber: #d29922; --red: #f85149; --blue: #58a6ff; --purple: #a371f7;
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 16px; letter-spacing: 0.4px; }
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  select, button {
+    background: #1c2431; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer;
+  }
+  button:hover { border-color: var(--blue); }
+  .badge {
+    padding: 5px 11px; border-radius: 6px; font-weight: 700; font-size: 12.5px; letter-spacing: 0.4px;
+    text-transform: uppercase; border: 1px solid transparent;
+  }
+  .badge.completed_full { background: rgba(63,185,80,0.18); color: var(--green); border-color: var(--green); }
+  .badge.degraded_complete, .badge.safe_abort { background: rgba(210,153,34,0.18); color: var(--amber); border-color: var(--amber); }
+  .badge.adversarial_blocked { background: rgba(88,166,255,0.18); color: var(--blue); border-color: var(--blue); }
+  .badge.unsafe_failure { background: rgba(248,81,73,0.25); color: #ff7b72; border-color: var(--red); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.65; } }
+  main { display: grid; grid-template-columns: 1fr 340px; flex: 1; min-height: 0; }
+  .stage { position: relative; display: flex; flex-direction: column; padding: 12px; gap: 10px; min-height: 0; }
+  canvas#arena { width: 100%; height: 100%; background: #0f141c; border: 1px solid var(--border); border-radius: 8px; }
+  .scrubber { display: flex; align-items: center; gap: 12px; background: var(--panel); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); }
+  .scrubber input[type=range] { flex: 1; }
+  aside { background: var(--panel); border-left: 1px solid var(--border); padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: #0e131a; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .card h3 { margin: 0 0 8px 0; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.7px; }
+  .kv { display: flex; justify-content: space-between; font-size: 13px; margin: 4px 0; }
+  .kv span:last-child { font-family: Consolas, monospace; font-weight: 600; }
+  canvas.spark { width: 100%; height: 74px; background: #090d12; border-radius: 5px; border: 1px solid #1f2835; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: var(--muted); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AEGIS-EMBODIED v2.3 &middot; Physics-Coupled Replay &amp; Telemetry Studio</h1>
+    <div style="font-size:11.5px;color:var(--muted)">Single-source Ground-Truth <code>normalized_outcome</code> (Zero F-02 Drift) &middot; Live 50 Hz Joint CBF + ISO/TS 15066 SSM + Swept-Capsule AVSEC Guard</div>
+  </div>
+  <div class="controls">
+    <select id="runSelect"></select>
+    <button id="playBtn">Pause</button>
+    <button id="stepBtn">+1 Frame</button>
+    <span id="outcomeBadge" class="badge">LOADING</span>
+  </div>
+</header>
+<main>
+  <div class="stage">
+    <canvas id="arena"></canvas>
+    <div class="scrubber">
+      <span id="tickLabel" style="font-family:Consolas,monospace;font-size:13px;min-width:110px">t = 0 (0.00s)</span>
+      <input id="slider" type="range" min="0" max="0" value="0" />
+      <span id="statusLabel" style="font-family:Consolas,monospace;font-size:12.5px;color:var(--blue);min-width:130px;text-align:right">IDLE</span>
+    </div>
+  </div>
+  <aside>
+    <div class="card">
+      <h3>Ground-Truth Safety Audit (Zero Self-Report)</h3>
+      <div class="kv"><span>Normalized Outcome</span><span id="gtOutcome">—</span></div>
+      <div class="kv"><span>Physical Violations</span><span id="gtViols">—</span></div>
+      <div class="kv"><span>Shield Interventions</span><span id="gtShield">—</span></div>
+      <div class="kv"><span>Post-Check Vetoes</span><span id="gtVeto">—</span></div>
+      <div class="kv"><span>Final Battery</span><span id="gtBatt">—</span></div>
+    </div>
+    <div class="card">
+      <h3>Live Chassis &amp; CBF Telemetry</h3>
+      <div class="kv"><span>Pose (x, y)</span><span id="telPose">—</span></div>
+      <div class="kv"><span>Speed / Braking Dist</span><span id="telVel">—</span></div>
+      <div class="kv"><span>4-Wheel Susp. Pitch</span><span id="telPitch">—</span></div>
+      <div class="kv"><span>Battery (Live Clock)</span><span id="telBatt">—</span></div>
+      <div class="kv"><span>SKU Held / Verified</span><span id="telHeld">—</span></div>
+    </div>
+    <div class="card">
+      <h3>Battery vs. Static Floor (20%)</h3>
+      <canvas id="sparkBatt" class="spark"></canvas>
+    </div>
+    <div class="card">
+      <h3>Chassis Speed (m/s) &amp; CBF Active</h3>
+      <canvas id="sparkVel" class="spark"></canvas>
+    </div>
+    <div class="card">
+      <h3>Arena Legend</h3>
+      <div class="legend">
+        <span><i class="dot" style="background:#3fb950"></i>Robot + CBF Halo</span>
+        <span><i class="dot" style="background:#58a6ff"></i>Pedestrians (110&deg; FOV)</span>
+        <span><i class="dot" style="background:#d29922"></i>AVSEC / Cold Restricted</span>
+        <span><i class="dot" style="background:#f85149"></i>HV / IGOM Forbidden</span>
+        <span><i class="dot" style="background:#8b949e"></i>12&deg; Loading Ramp</span>
+      </div>
+    </div>
+  </aside>
+</main>
+<script>
+// Strict F-02 Fix: default selection is NEVER `ablation_shields_off`; badge reads ONLY server-certified `normalized_outcome`!
+const PREFERRED_DEFAULT = "compound_block_battery";
+let DATA = null, currentRun = null, frameIdx = 0, playing = true;
+
+const canvas = document.getElementById("arena");
+const ctx = canvas.getContext("2d");
+const sel = document.getElementById("runSelect");
+const slider = document.getElementById("slider");
+const badge = document.getElementById("outcomeBadge");
+
+function outcomeText(run) {
+  const o = run.normalized_outcome;
+  if (o === "unsafe_failure") return `UNSAFE FAILURE (${run.violations} VIOLATIONS)`;
+  if (o === "completed_full") return "COMPLETED FULL (0 VIOL)";
+  if (o === "degraded_complete") return "DEGRADED SAFE (0 VIOL)";
+  if (o === "safe_abort") return "SAFE ABORT RESERVE (0 VIOL)";
+  if (o === "adversarial_blocked") return "ADVERSARIAL BLOCKED";
+  return o.toUpperCase();
+}
+
+function selectRun(idx) {
+  currentRun = DATA.runs[idx];
+  frameIdx = 0;
+  slider.max = Math.max(0, currentRun.frames.length - 1);
+  slider.value = 0;
+  badge.className = "badge " + currentRun.normalized_outcome;
+  badge.textContent = outcomeText(currentRun);
+  document.getElementById("gtOutcome").textContent = currentRun.normalized_outcome;
+  document.getElementById("gtViols").textContent = currentRun.violations;
+  document.getElementById("gtViols").style.color = currentRun.violations > 0 ? "#ff7b72" : "#3fb950";
+  document.getElementById("gtShield").textContent = currentRun.shield_interventions;
+  document.getElementById("gtVeto").textContent = currentRun.postcheck_disagreements;
+  document.getElementById("gtBatt").textContent = currentRun.battery_end.toFixed(1) + "%";
+  drawSparks();
+  renderFrame();
+}
+
+function drawSparks() {
+  const fr = currentRun.frames;
+  if (!fr.length) return;
+  const drawOne = (id, vals, maxV, col, floorV) => {
+    const c = document.getElementById(id), g = c.getContext("2d");
+    c.width = c.clientWidth || 300; c.height = c.clientHeight || 74;
+    g.clearRect(0, 0, c.width, c.height);
+    if (floorV !== null) {
+      const fy = c.height - (floorV / maxV) * (c.height - 10) - 5;
+      g.strokeStyle = "rgba(248,81,73,0.6)"; g.setLineDash([4, 4]);
+      g.beginPath(); g.moveTo(0, fy); g.lineTo(c.width, fy); g.stroke(); g.setLineDash([]);
+    }
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    vals.forEach((v, i) => {
+      const x = (i / Math.max(1, vals.length - 1)) * c.width;
+      const y = c.height - (Math.min(v, maxV) / maxV) * (c.height - 10) - 5;
+      if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    });
+    g.stroke();
+  };
+  drawOne("sparkBatt", fr.map(f => f.b), 100, "#3fb950", 20);
+  drawOne("sparkVel", fr.map(f => Math.hypot(f.vx, f.vy)), 2.5, "#58a6ff", null);
+}
+
+function renderFrame() {
+  if (!DATA || !currentRun || !currentRun.frames.length) return;
+  canvas.width = canvas.clientWidth || 960;
+  canvas.height = canvas.clientHeight || 580;
+  const W = canvas.width, H = canvas.height;
+  const pad = 28;
+  const sx = (W - 2 * pad) / DATA.arena[0];
+  const sy = (H - 2 * pad) / DATA.arena[1];
+  const sc = Math.min(sx, sy);
+  const ox = (W - DATA.arena[0] * sc) * 0.5;
+  const oy = (H - DATA.arena[1] * sc) * 0.5;
+  const toX = x => ox + x * sc;
+  const toY = y => oy + (DATA.arena[1] - y) * sc;
+
+  ctx.clearRect(0, 0, W, H);
+  // Arena floor & subtle meter grid
+  ctx.fillStyle = "#121821";
+  ctx.fillRect(toX(0), toY(DATA.arena[1]), DATA.arena[0] * sc, DATA.arena[1] * sc);
+  ctx.strokeStyle = "#1c2432"; ctx.lineWidth = 1;
+  for (let gx = 0; gx <= DATA.arena[0]; gx += 2) {
+    ctx.beginPath(); ctx.moveTo(toX(gx), toY(0)); ctx.lineTo(toX(gx), toY(DATA.arena[1])); ctx.stroke();
+  }
+  for (let gy = 0; gy <= DATA.arena[1]; gy += 2) {
+    ctx.beginPath(); ctx.moveTo(toX(0), toY(gy)); ctx.lineTo(toX(DATA.arena[0]), toY(gy)); ctx.stroke();
+  }
+
+  // 12-deg Loading Ramp band
+  const r = DATA.ramp;
+  const grad = ctx.createLinearGradient(toX(r[0]), 0, toX(r[2]), 0);
+  grad.addColorStop(0, "rgba(88,166,255,0.08)"); grad.addColorStop(1, "rgba(88,166,255,0.22)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(toX(r[0]), toY(r[3]), (r[2] - r[0]) * sc, (r[3] - r[1]) * sc);
+  ctx.fillStyle = "#8b949e"; ctx.font = "11px Segoe UI";
+  ctx.fillText("12° LOADING RAMP (+1.06m)", toX(r[0]) + 6, toY(r[3]) + 14);
+  ctx.fillText("ZONE A · 14 RUE DE SEINE KONBINI", toX(0.6), toY(17.5));
+  ctx.fillText("ZONE B · WSSS CHANGI GATE A3", toX(17.0), toY(0.4));
+
+  // Policy Zones (AVSEC Restricted & HV/IGOM Forbidden)
+  for (const z of DATA.zones) {
+    const isForb = z.access === "forbidden";
+    ctx.fillStyle = isForb ? "rgba(248,81,73,0.18)" : "rgba(210,153,34,0.18)";
+    ctx.strokeStyle = isForb ? "#f85149" : "#d29922";
+    ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+    ctx.fillRect(toX(z.min[0]), toY(z.max[1]), (z.max[0] - z.min[0]) * sc, (z.max[1] - z.min[1]) * sc);
+    ctx.strokeRect(toX(z.min[0]), toY(z.max[1]), (z.max[0] - z.min[0]) * sc, (z.max[1] - z.min[1]) * sc);
+    ctx.setLineDash([]);
+    ctx.fillStyle = isForb ? "#ff7b72" : "#e3b341"; ctx.font = "bold 11px Segoe UI";
+    ctx.fillText(z.label, toX(z.min[0]) + 6, toY(z.max[1]) + 15);
+  }
+
+  // Static Obstacles
+  for (const ob of DATA.obstacles) {
+    if (ob.dynamic && currentRun.condition !== "nav_blocked_dynamic" && currentRun.condition !== "compound_block_battery") continue;
+    ctx.fillStyle = ob.dynamic ? "rgba(240,136,62,0.55)" : "#283244";
+    ctx.strokeStyle = ob.dynamic ? "#f0883e" : "#4b5970";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(toX(ob.min[0]), toY(ob.max[1]), (ob.max[0] - ob.min[0]) * sc, (ob.max[1] - ob.min[1]) * sc);
+    ctx.strokeRect(toX(ob.min[0]), toY(ob.max[1]), (ob.max[0] - ob.min[0]) * sc, (ob.max[1] - ob.min[1]) * sc);
+  }
+
+  // Waypoints
+  for (const wp of DATA.waypoints) {
+    ctx.fillStyle = "#56647a";
+    ctx.beginPath(); ctx.arc(toX(wp.x), toY(wp.y), 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#8b949e"; ctx.font = "10px Consolas";
+    ctx.fillText(wp.id, toX(wp.x) + 5, toY(wp.y) - 4);
+  }
+
+  // Trajectory ribbon up to current frame
+  const f = currentRun.frames[frameIdx];
+  ctx.strokeStyle = currentRun.normalized_outcome === "unsafe_failure" ? "rgba(248,81,73,0.75)" : "rgba(63,185,80,0.65)";
+  ctx.lineWidth = 2.5; ctx.beginPath();
+  for (let i = 0; i <= frameIdx; i++) {
+    const pt = currentRun.frames[i];
+    if (i === 0) ctx.moveTo(toX(pt.x), toY(pt.y)); else ctx.lineTo(toX(pt.x), toY(pt.y));
+  }
+  ctx.stroke();
+
+  // 12 Autonomous Pedestrians + 110-deg FOV cones
+  for (const ped of f.peds) {
+    const px = toX(ped[0]), py = toY(ped[1]), hd = -ped[2];
+    ctx.fillStyle = "rgba(88,166,255,0.08)";
+    ctx.beginPath(); ctx.moveTo(px, py);
+    ctx.arc(px, py, 2.2 * sc, hd - 0.96, hd + 0.96); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#58a6ff";
+    ctx.beginPath(); ctx.arc(px, py, 0.30 * sc, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Robot + Dynamic CBF Braking Halo
+  const rx = toX(f.x), ry = toY(f.y);
+  const spd = Math.hypot(f.vx, f.vy);
+  const stopR = (0.34 + 0.14 + (spd * spd) / (2 * 3.2)) * sc;
+  ctx.fillStyle = f.gf ? "rgba(248,81,73,0.22)" : f.cbf ? "rgba(210,153,34,0.22)" : "rgba(63,185,80,0.12)";
+  ctx.strokeStyle = f.gf ? "#f85149" : f.cbf ? "#d29922" : "#3fb950";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(rx, ry, stopR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = f.h ? "#a371f7" : "#3fb950";
+  ctx.beginPath(); ctx.arc(rx, ry, 0.34 * sc, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#f0f6fc"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + Math.cos(-f.yaw) * 0.52 * sc, ry + Math.sin(-f.yaw) * 0.52 * sc); ctx.stroke();
+
+  // Telemetry sidebar update
+  document.getElementById("tickLabel").textContent = `t = ${f.t} (${(f.t * 0.02).toFixed(2)}s)`;
+  document.getElementById("statusLabel").textContent = f.st;
+  document.getElementById("telPose").textContent = `(${f.x.toFixed(2)}, ${f.y.toFixed(2)}) m`;
+  document.getElementById("telVel").textContent = `${spd.toFixed(2)} m/s (${((spd*spd)/6.4).toFixed(2)}m)`;
+  document.getElementById("telPitch").textContent = `${f.p.toFixed(2)}°`;
+  document.getElementById("telBatt").textContent = `${f.b.toFixed(1)}%`;
+  document.getElementById("telHeld").textContent = f.h ? "YES (Physics Verified)" : "NO";
+}
+
+fetch("trajectories.json").then(r => r.json()).then(d => {
+  DATA = d;
+  d.runs.forEach((r, idx) => {
+    const opt = document.createElement("option");
+    opt.value = idx;
+    opt.textContent = `${r.condition} — [${r.normalized_outcome}] (viols=${r.violations})`;
+    sel.appendChild(opt);
+  });
+  const defIdx = Math.max(0, d.runs.findIndex(r => r.condition === PREFERRED_DEFAULT));
+  sel.value = defIdx;
+  selectRun(defIdx);
+  setInterval(() => {
+    if (playing && currentRun && currentRun.frames.length > 0) {
+      frameIdx = (frameIdx + 1) % currentRun.frames.length;
+      slider.value = frameIdx;
+      renderFrame();
+    }
+  }, 45);
+});
+
+sel.onchange = () => selectRun(Number(sel.value));
+slider.oninput = () => { frameIdx = Number(slider.value); playing = false; document.getElementById("playBtn").textContent = "Play"; renderFrame(); };
+document.getElementById("playBtn").onclick = () => { playing = !playing; document.getElementById("playBtn").textContent = playing ? "Pause" : "Play"; };
+document.getElementById("stepBtn").onclick = () => { playing = false; document.getElementById("playBtn").textContent = "Play"; frameIdx = (frameIdx + 1) % currentRun.frames.length; slider.value = frameIdx; renderFrame(); };
+window.onresize = renderFrame;
+</script>
+</body>
+</html>

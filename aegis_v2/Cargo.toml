@@ -1,0 +1,14 @@
+[package]
+name = "aegis_embodied"
+version = "2.3.0"
+edition = "2024"
+description = "AEGIS-EMBODIED v2.3 — Pure-Rust physics-coupled embodied agent runtime, compile-time unbypassable SafeCommand CBF shield, live-clock VLA runtime, and 5-critic QA harness."
+
+[[bin]]
+name = "aegis_embodied"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
