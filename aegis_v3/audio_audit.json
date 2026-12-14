@@ -1,0 +1,12 @@
+{
+  "wav_path": "e:\\Dev\\Bevy\\survival-lab-audit\\local\\research\\sota_embodied_v3_cinema\\long_take_v3.2\\aegis_v3_soundtrack.wav",
+  "sample_rate_hz": 48000,
+  "channels": 2,
+  "duration_s": 24.0,
+  "footsteps_synthesized": 319,
+  "total_events": 330,
+  "rms_dbfs": -25.65,
+  "peak_dbfs": -8.27,
+  "stereo_correlation": 0.6221,
+  "zero_clipping": true
+}

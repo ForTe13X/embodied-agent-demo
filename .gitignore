@@ -14,9 +14,16 @@ povgen/_*.png
 flywheel/failure_dataset.jsonl
 docs/recording/_build/
 docs/recording/_aegis_frames/
-# AEGIS-EMBODIED v2 Rust build & intermediate scratch
+# AEGIS-EMBODIED v2/v3 Rust & Fortran build / intermediate scratch
 aegis_v2/target/
 aegis_v2/renders/
 aegis_v2/runs/
+aegis_v3/target/
+aegis_v3/stills_*/
+aegis_v3/long_take_*/
 *.exe
 *.pdb
+*.dll
+*.so
+*.dylib
+*.mod

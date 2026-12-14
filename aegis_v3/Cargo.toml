@@ -1,0 +1,16 @@
+[package]
+name = "aegis-embodied-v3"
+version = "3.0.0"
+edition = "2024"
+
+[dependencies]
+wgpu = "24.0.5"
+pollster = "0.4.0"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157" }
+png = "0.17"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

@@ -1,0 +1,10 @@
+{
+  "avg_ms_per_frame": 293.18197881944445,
+  "frames_rendered": 576,
+  "max_interframe_mad": 0.11118163168430328,
+  "mean_interframe_mad": 0.059910889714956284,
+  "resolution": "1920x1080",
+  "spp": 2,
+  "total_wall_s": 168.8728198,
+  "unbroken_single_take_verified": false
+}
