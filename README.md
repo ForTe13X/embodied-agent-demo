@@ -178,3 +178,7 @@ $env:PYTHONUTF8 = 1
 | **图表生成与视觉证明资产** | [generate_readme_charts.py](aegis_v2/scripts/generate_readme_charts.py) · [docs/charts/](docs/charts/) · [docs/gallery/](docs/gallery/) |
 
 </details>
+
+---
+
+<sub>MIT License © 2026 ForTe13X · <a href="LICENSE">LICENSE</a></sub>
