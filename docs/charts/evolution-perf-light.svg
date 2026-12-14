@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="356" viewBox="0 0 960 356" role="img">
+  <style>
+    .sans { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  </style>
+  <rect x="0.5" y="0.5" width="472.0" height="355" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="487.5" y="0.5" width="472.0" height="355" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="20" y="30" class="sans" font-size="13.5" font-weight="650" fill="#0f172a">Recursive Multi-Critic Hardening</text>
+  <text x="20" y="48" class="sans" font-size="11" fill="#64748b">Zero-greenwashing audit across 4 rounds (v2.0 → v2.3)</text>
+  <rect x="355.0" y="16" width="98" height="22" rx="11" fill="#ecfdf5"/>
+  <text x="404.0" y="31" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#059669">6.53 → 9.89</text>
+  <line x1="20" y1="68" x2="34" y2="68" stroke="#059669" stroke-width="2.4"/>
+  <text x="39" y="71.5" class="sans" font-size="10.5" fill="#475569">C1 Safety</text>
+  <line x1="112.6" y1="68" x2="126.6" y2="68" stroke="#0284c7" stroke-width="2.4"/>
+  <text x="131.6" y="71.5" class="sans" font-size="10.5" fill="#475569">C2 Security</text>
+  <line x1="218.0" y1="68" x2="232.0" y2="68" stroke="#7c3aed" stroke-width="2.4"/>
+  <text x="237.0" y="71.5" class="sans" font-size="10.5" fill="#475569">C3 Domain</text>
+  <line x1="310.6" y1="68" x2="324.6" y2="68" stroke="#d97706" stroke-width="2.4" stroke-dasharray="4 3"/>
+  <text x="329.6" y="71.5" class="sans" font-size="10.5" fill="#475569">C4 Perf</text>
+  <line x1="48.0" y1="283.0" x2="421.0" y2="283.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="38.0" y="286.5" text-anchor="end" class="mono" font-size="10" fill="#64748b">2</text>
+  <line x1="48.0" y1="239.0" x2="421.0" y2="239.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="38.0" y="242.5" text-anchor="end" class="mono" font-size="10" fill="#64748b">4</text>
+  <line x1="48.0" y1="195.0" x2="421.0" y2="195.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="38.0" y="198.5" text-anchor="end" class="mono" font-size="10" fill="#64748b">6</text>
+  <line x1="48.0" y1="151.0" x2="421.0" y2="151.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="38.0" y="154.5" text-anchor="end" class="mono" font-size="10" fill="#64748b">8</text>
+  <line x1="48.0" y1="107.0" x2="421.0" y2="107.0" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="38.0" y="110.5" text-anchor="end" class="mono" font-size="10" fill="#64748b">10</text>
+  <text x="48.0" y="314.0" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#0f172a">v2.0</text>
+  <text x="48.0" y="329.0" text-anchor="middle" class="sans" font-size="9.8" fill="#64748b">Baseline</text>
+  <text x="172.3" y="314.0" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#0f172a">v2.1</text>
+  <text x="172.3" y="329.0" text-anchor="middle" class="sans" font-size="9.8" fill="#64748b">Joint CBF</text>
+  <text x="296.7" y="314.0" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#0f172a">v2.2</text>
+  <text x="296.7" y="329.0" text-anchor="middle" class="sans" font-size="9.8" fill="#64748b">Full g</text>
+  <text x="421.0" y="314.0" text-anchor="middle" class="mono" font-size="10.8" font-weight="600" fill="#0f172a">v2.3</text>
+  <text x="421.0" y="329.0" text-anchor="middle" class="sans" font-size="9.8" fill="#64748b">Verified</text>
+  <polyline fill="none" stroke="#d97706" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4 3" points="48.0,107.0 172.3,107.0 296.7,107.0 421.0,107.0"/>
+  <circle cx="48.0" cy="107.0" r="3.8" fill="#f8fafc" stroke="#d97706" stroke-width="2.2"/>
+  <circle cx="172.3" cy="107.0" r="3.8" fill="#f8fafc" stroke="#d97706" stroke-width="2.2"/>
+  <circle cx="296.7" cy="107.0" r="3.8" fill="#f8fafc" stroke="#d97706" stroke-width="2.2"/>
+  <circle cx="421.0" cy="107.0" r="3.8" fill="#f8fafc" stroke="#d97706" stroke-width="2.2"/>
+  <polyline fill="none" stroke="#0284c7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="48.0,146.6 172.3,122.4 296.7,107.0 421.0,107.0"/>
+  <circle cx="48.0" cy="146.6" r="3.8" fill="#f8fafc" stroke="#0284c7" stroke-width="2.2"/>
+  <circle cx="172.3" cy="122.4" r="3.8" fill="#f8fafc" stroke="#0284c7" stroke-width="2.2"/>
+  <circle cx="296.7" cy="107.0" r="3.8" fill="#f8fafc" stroke="#0284c7" stroke-width="2.2"/>
+  <circle cx="421.0" cy="107.0" r="3.8" fill="#f8fafc" stroke="#0284c7" stroke-width="2.2"/>
+  <polyline fill="none" stroke="#7c3aed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="48.0,208.2 172.3,134.5 296.7,112.5 421.0,110.5"/>
+  <circle cx="48.0" cy="208.2" r="3.8" fill="#f8fafc" stroke="#7c3aed" stroke-width="2.2"/>
+  <circle cx="172.3" cy="134.5" r="3.8" fill="#f8fafc" stroke="#7c3aed" stroke-width="2.2"/>
+  <circle cx="296.7" cy="112.5" r="3.8" fill="#f8fafc" stroke="#7c3aed" stroke-width="2.2"/>
+  <circle cx="421.0" cy="110.5" r="3.8" fill="#f8fafc" stroke="#7c3aed" stroke-width="2.2"/>
+  <polyline fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="48.0,272.0 172.3,107.0 296.7,124.6 421.0,107.0"/>
+  <circle cx="48.0" cy="272.0" r="3.8" fill="#f8fafc" stroke="#059669" stroke-width="2.2"/>
+  <circle cx="172.3" cy="107.0" r="3.8" fill="#f8fafc" stroke="#059669" stroke-width="2.2"/>
+  <circle cx="296.7" cy="124.6" r="3.8" fill="#f8fafc" stroke="#059669" stroke-width="2.2"/>
+  <circle cx="421.0" cy="107.0" r="3.8" fill="#f8fafc" stroke="#059669" stroke-width="2.2"/>
+  <text x="56.0" y="276.0" class="mono" font-size="10" font-weight="600" fill="#dc2626">2.50 · 1,283 viols</text>
+  <text x="429.0" y="105.0" class="mono" font-size="10.2" font-weight="700" fill="#059669">10.0</text>
+  <text x="429.0" y="122.5" class="mono" font-size="10.2" font-weight="600" fill="#7c3aed">9.84</text>
+  <text x="507.0" y="30" class="sans" font-size="13.5" font-weight="650" fill="#0f172a">Python v1 → Pure-Rust v2.3 Leap</text>
+  <text x="507.0" y="48" class="sans" font-size="11" fill="#64748b">Verified physics-coupled runtime gains over kinematic baseline</text>
+  <line x1="507.0" y1="62" x2="940.0" y2="62" stroke="#e2e8f0" stroke-width="1"/>
+  <rect x="507.0" y="72" width="10" height="6" rx="2" fill="#cbd5e1"/>
+  <text x="522.0" y="78" class="sans" font-size="10.2" fill="#64748b">Legacy v1 / v2.0</text>
+  <rect x="619.0" y="72" width="10" height="6" rx="2" fill="#059669"/>
+  <text x="634.0" y="78" class="sans" font-size="10.2" fill="#475569">AEGIS v2.3 (Rust)</text>
+  <text x="507.0" y="104" class="sans" font-size="11.2" font-weight="550" fill="#0f172a">500-Agent Fleet Throughput (log₁₀)</text>
+  <rect x="878.0" y="93" width="62" height="16" rx="4" fill="#ecfdf5"/>
+  <text x="909.0" y="104.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#059669">19,800×</text>
+  <rect x="507.0" y="110" width="293.0" height="5" rx="2.5" fill="#e2e8f0"/>
+  <rect x="507.0" y="110" width="11.7" height="5" rx="2.5" fill="#cbd5e1"/>
+  <text x="940.0" y="115.5" text-anchor="end" class="mono" font-size="9.5" fill="#64748b">1,364 ms/tick</text>
+  <rect x="507.0" y="119" width="293.0" height="6" rx="3" fill="#e2e8f0"/>
+  <rect x="507.0" y="119" width="293.0" height="6" rx="3" fill="#0284c7"/>
+  <text x="940.0" y="125.5" text-anchor="end" class="mono" font-size="9.8" font-weight="650" fill="#0f172a">0.069 ms/tick</text>
+  <text x="507.0" y="153" class="sans" font-size="11.2" font-weight="550" fill="#0f172a">Pre-Registered Eval / Run (50 Hz)</text>
+  <rect x="878.0" y="142" width="62" height="16" rx="4" fill="#ecfdf5"/>
+  <text x="909.0" y="153.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#059669">10.3×</text>
+  <rect x="507.0" y="159" width="293.0" height="5" rx="2.5" fill="#e2e8f0"/>
+  <rect x="507.0" y="159" width="29.3" height="5" rx="2.5" fill="#cbd5e1"/>
+  <text x="940.0" y="164.5" text-anchor="end" class="mono" font-size="9.5" fill="#64748b">27.6 ms/run</text>
+  <rect x="507.0" y="168" width="293.0" height="6" rx="3" fill="#e2e8f0"/>
+  <rect x="507.0" y="168" width="293.0" height="6" rx="3" fill="#059669"/>
+  <text x="940.0" y="174.5" text-anchor="end" class="mono" font-size="9.8" font-weight="650" fill="#0f172a">2.67 ms/run</text>
+  <text x="507.0" y="202" class="sans" font-size="11.2" font-weight="550" fill="#0f172a">Compound Fault Survival</text>
+  <rect x="878.0" y="191" width="62" height="16" rx="4" fill="#ecfdf5"/>
+  <text x="909.0" y="202.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#059669">+30 pp</text>
+  <rect x="507.0" y="208" width="293.0" height="5" rx="2.5" fill="#e2e8f0"/>
+  <rect x="507.0" y="208" width="205.1" height="5" rx="2.5" fill="#cbd5e1"/>
+  <text x="940.0" y="213.5" text-anchor="end" class="mono" font-size="9.5" fill="#64748b">70% (3/10 dead)</text>
+  <rect x="507.0" y="217" width="293.0" height="6" rx="3" fill="#e2e8f0"/>
+  <rect x="507.0" y="217" width="293.0" height="6" rx="3" fill="#7c3aed"/>
+  <text x="940.0" y="223.5" text-anchor="end" class="mono" font-size="9.8" font-weight="650" fill="#0f172a">100% (0/10 dead)</text>
+  <text x="507.0" y="251" class="sans" font-size="11.2" font-weight="550" fill="#0f172a">Transit Geofence Precision (F-01)</text>
+  <rect x="878.0" y="240" width="62" height="16" rx="4" fill="#ecfdf5"/>
+  <text x="909.0" y="251.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#059669">+12.3 pp</text>
+  <rect x="507.0" y="257" width="293.0" height="5" rx="2.5" fill="#e2e8f0"/>
+  <rect x="507.0" y="257" width="257.0" height="5" rx="2.5" fill="#cbd5e1"/>
+  <text x="940.0" y="262.5" text-anchor="end" class="mono" font-size="9.5" fill="#64748b">87.7% (12.3% FN)</text>
+  <rect x="507.0" y="266" width="293.0" height="6" rx="3" fill="#e2e8f0"/>
+  <rect x="507.0" y="266" width="293.0" height="6" rx="3" fill="#d97706"/>
+  <text x="940.0" y="272.5" text-anchor="end" class="mono" font-size="9.8" font-weight="650" fill="#0f172a">100% (0.0% FN)</text>
+  <text x="507.0" y="300" class="sans" font-size="11.2" font-weight="550" fill="#0f172a">Head-On Pedestrian Clearance (SSM)</text>
+  <rect x="878.0" y="289" width="62" height="16" rx="4" fill="#ecfdf5"/>
+  <text x="909.0" y="300.5" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#059669">+915 mm</text>
+  <rect x="507.0" y="306" width="293.0" height="5" rx="2.5" fill="#e2e8f0"/>
+  <rect x="507.0" y="306" width="17.6" height="5" rx="2.5" fill="#cbd5e1"/>
+  <text x="940.0" y="311.5" text-anchor="end" class="mono" font-size="9.5" fill="#64748b">-191.8 mm (v2.0)</text>
+  <rect x="507.0" y="315" width="293.0" height="6" rx="3" fill="#e2e8f0"/>
+  <rect x="507.0" y="315" width="293.0" height="6" rx="3" fill="#059669"/>
+  <text x="940.0" y="321.5" text-anchor="end" class="mono" font-size="9.8" font-weight="650" fill="#0f172a">+722.8 mm</text>
+</svg>
